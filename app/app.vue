@@ -1,17 +1,15 @@
 <template>
   <v-app>
     <v-app-bar density="compact" :title="t('title')">
+      <template #prepend>
+        <v-app-bar-nav-icon :aria-label="t('toggleList')" @click="listOpen = !listOpen" />
+      </template>
+
       <template #append>
         <v-btn
           :aria-label="t('toggleTheme')"
           icon="mdi-theme-light-dark"
           @click="$vuetify.theme.cycle()"
-        />
-
-        <v-btn
-          :aria-label="t('toggleList')"
-          icon="mdi-format-list-bulleted"
-          @click="listOpen = !listOpen"
         />
       </template>
     </v-app-bar>
