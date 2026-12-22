@@ -20,7 +20,7 @@
       </v-col>
 
       <template v-for="entry in data?.entries ?? []" :key="entry.id">
-        <v-col v-if="entry.type === 'tool'" cols="12">
+        <v-col v-if="entry.type === 'tool'" :cols="entry.byUser ? 10 : 12" :offset="entry.byUser ? 2 : 0">
           <SessionToolCall :tool="entry" />
         </v-col>
 

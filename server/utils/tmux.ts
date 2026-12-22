@@ -59,33 +59,58 @@ export function countEcho (screen: string, text: string): number {
   return copies + (screen.match(/\[Pasted /gi)?.length ?? 0)
 }
 
+/** Counts shell prompts that hold the start of the command, or a placeholder for long pastes. */
+export function countShellEcho (screen: string, command: string): number {
+  const marker = compact(command.split('\n', 1)[0]!).slice(0, MARKER_LENGTH)
+  return screen.split('\n').map(line => compact(line)).filter(line => line.startsWith(`!${marker}`) || line.startsWith('![Pasted')).length
+}
+
+/** Whether the input at the bottom is in shell mode. It may still show a placeholder text. */
+export function hasShellPrompt (screen: string): boolean {
+  return screen.split('\n').findLast(line => /^[!>❯]/.test(line))?.startsWith('!') ?? false
+}
+
 const sending = new Set<number>()
 
 /**
  * Pastes the text into the terminal of an agent, then submits it. Dialogs ignore pastes, and Enter would
  * accept their selected option, so Enter is only sent once the text shows up on the screen.
+ *
+ * Agents switch to their shell prompt when `!` is typed into an empty input. After a draft it would become part
+ * of a message, so a shell command is only pasted once that prompt shows up.
  */
-export async function sendToTerminal (pid: number, text: string): Promise<void> {
+export async function sendToTerminal (pid: number, text: string, { shell = false } = {}): Promise<void> {
   if (sending.has(pid)) {throw new SendError('terminal-busy')}
   sending.add(pid)
   try {
     const { socket, id } = await findPane(pid)
     const capture = () => tmux(socket, ['capture-pane', '-p', '-t', id])
-    const before = countEcho(await capture(), text)
+    const appears = async (condition: (screen: string) => boolean) => {
+      const deadline = Date.now() + ECHO_TIMEOUT
+      do {
+        await sleep(ECHO_INTERVAL)
+        if (condition(await capture())) {return true}
+      } while (Date.now() < deadline)
+      return false
+    }
+
+    const count = shell ? countShellEcho : countEcho
+    const before = count(await capture(), text)
+
+    if (shell) {
+      await tmux(socket, ['send-keys', '-t', id, '-l', '!'])
+      if (!await appears(hasShellPrompt)) {
+        await tmux(socket, ['send-keys', '-t', id, 'BSpace'])
+        throw new SendError('not-accepted')
+      }
+    }
 
     const buffer = `agents-dashboard-${randomUUID()}`
     await tmux(socket, ['load-buffer', '-b', buffer, '-'], text)
     await tmux(socket, ['paste-buffer', '-p', '-r', '-d', '-b', buffer, '-t', id])
 
-    const deadline = Date.now() + ECHO_TIMEOUT
-    do {
-      await sleep(ECHO_INTERVAL)
-      if (countEcho(await capture(), text) > before) {
-        await tmux(socket, ['send-keys', '-t', id, 'Enter'])
-        return
-      }
-    } while (Date.now() < deadline)
-    throw new SendError('not-accepted')
+    if (!await appears(screen => count(screen, text) > before)) {throw new SendError('not-accepted')}
+    await tmux(socket, ['send-keys', '-t', id, 'Enter'])
   } finally {
     sending.delete(pid)
   }

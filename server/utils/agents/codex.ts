@@ -6,10 +6,11 @@ import { readlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import { callCodexServer } from '../codexServer.ts'
 import {  readJsonl } from '../jsonl.ts'
 import { openFilesOf } from '../proc.ts'
 import { queryRow } from '../sqlite.ts'
-import { contentText, formatInput, SendError, summarizeInput } from './common.ts'
+import { contentText, formatInput, SendError, shellEntry, summarizeInput } from './common.ts'
 
 const execFileAsync = promisify(execFile)
 
@@ -40,6 +41,10 @@ export function codexEntries (records: JsonRecord[]): SessionEntry[] {
       case 'item_completed': {
         if (payload.item?.type === 'UserMessage') {addMessage('user', payload.item.content)}
         if (payload.item?.type === 'AgentMessage') {addMessage('assistant', payload.item.content)}
+        if (payload.item?.type === 'CommandExecution' && payload.item.source === 'user_shell') {
+          const { command, aggregated_output: output, exit_code: exitCode } = payload.item
+          entries.push({ ...shellEntry(base, command?.at(-1) ?? ''), output: output ?? '', isError: exitCode !== 0 })
+        }
       
       break;
       }
@@ -120,5 +125,10 @@ export const codexProvider: AgentProvider = {
     // The executable of that process is used to match its version.
     const codex = await readlink(`/proc/${rollout.pid}/exe`)
     await execFileAsync(codex, ['queue', `--thread=${id}`, `--message=${text}`], { timeout: 15_000 })
+  },
+  async runShell (id, command) {
+    if (!(await openRollouts()).has(id)) {throw new SendError('not-running')}
+    const socket = join(root(), 'app-server-control/app-server-control.sock')
+    await callCodexServer(socket, 'thread/shellCommand', { threadId: id, command })
   },
 }

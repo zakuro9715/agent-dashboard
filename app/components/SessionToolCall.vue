@@ -4,7 +4,7 @@
       <v-expansion-panel-title>
         <v-icon
           :color="tool.isError ? 'error' : undefined"
-          :icon="tool.isError ? 'mdi-alert-circle-outline' : 'mdi-wrench-outline'"
+          :icon="tool.isError ? 'mdi-alert-circle-outline' : tool.byUser ? 'mdi-console' : 'mdi-wrench-outline'"
           size="small"
           start
         />

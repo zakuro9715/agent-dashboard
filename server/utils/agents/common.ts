@@ -1,4 +1,4 @@
-import type { AgentKind, AgentSummary, SendFailure, SessionEntry } from '../../../shared/types/agent.ts'
+import type { AgentKind, AgentSummary, SendFailure, SessionEntry, ToolEntry } from '../../../shared/types/agent.ts'
 
 export interface AgentProvider {
   kind: AgentKind
@@ -6,6 +6,8 @@ export interface AgentProvider {
   read: (id: string) => Promise<SessionEntry[]>
   /** Submits text as if the user typed it. Throws a SendError when it was not submitted. */
   send: (id: string, text: string) => Promise<void>
+  /** Runs a shell command in the session, outside of the agent's sandbox and permissions. */
+  runShell: (id: string, command: string) => Promise<void>
 }
 
 export class SendError extends Error {
@@ -22,6 +24,10 @@ const SUMMARY_KEYS = [
   'description', 'toolSummary', 'command', 'cmd', 'CommandLine', 'file_path', 'Path',
   'pattern', 'query', 'url', 'prompt', 'Prompt', 'title', 'reason',
 ]
+
+export function shellEntry (base: { id: string, timestamp?: string }, command: string): ToolEntry {
+  return { ...base, type: 'tool', name: '!', summary: summarizeInput(command), input: command, byUser: true }
+}
 
 export function formatInput (input: unknown): string {
   if (typeof input !== 'string') {return JSON.stringify(input ?? {}, null, 2)}

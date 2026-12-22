@@ -77,6 +77,12 @@ async function runningConversations (): Promise<Map<string, number>> {
   return new Map(locks.map(({ pid, path }) => [path.slice(presence.length, -'.lock'.length), pid]))
 }
 
+async function processOf (id: string): Promise<number> {
+  const pid = (await runningConversations()).get(id)
+  if (pid === undefined) {throw new SendError('not-running')}
+  return pid
+}
+
 export const agyProvider: AgentProvider = {
   kind: 'agy',
   async list () {
@@ -104,8 +110,9 @@ export const agyProvider: AgentProvider = {
     return transcript ? agyEntries(transcript.records) : []
   },
   async send (id, text) {
-    const pid = (await runningConversations()).get(id)
-    if (pid === undefined) {throw new SendError('not-running')}
-    await sendToTerminal(pid, text)
+    await sendToTerminal(await processOf(id), text)
+  },
+  async runShell (id, command) {
+    await sendToTerminal(await processOf(id), command, { shell: true })
   },
 }

@@ -65,14 +65,16 @@ export function sendableText (text: unknown): string {
   return value
 }
 
+/** Sends a message, or runs a shell command when the text starts with `!` as in the agents' own inputs. */
 export async function sendToAgent (kind: string, id: string, text: unknown): Promise<void> {
   const value = sendableText(text)
+  const command = value.startsWith('!') ? sendableText(value.slice(1)) : null
   const provider = providers.find(provider => provider.kind === kind)
   const agent = (await provider?.list())?.find(agent => agent.id === id)
   if (!provider || !agent) {throw new SendError('not-running')}
   if (agent.status === 'waiting') {throw new SendError('waiting')}
   try {
-    await provider.send(agent.id, value)
+    await (command === null ? provider.send(agent.id, value) : provider.runShell(agent.id, command))
   } catch (error) {
     if (error instanceof SendError) {throw error}
     console.error(`Failed to send to a ${kind} agent`, error)

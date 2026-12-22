@@ -38,6 +38,8 @@ export interface ToolEntry {
   input: string
   output?: string
   isError?: boolean
+  /** A shell command that the user ran in the session */
+  byUser?: boolean
   inputTruncated?: boolean
   outputTruncated?: boolean
   timestamp?: string

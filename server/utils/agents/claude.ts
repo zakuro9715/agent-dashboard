@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import {  readJsonl } from '../jsonl.ts'
 import { processStartTime } from '../proc.ts'
 import { sendToTerminal } from '../tmux.ts'
-import { contentText, formatInput, SendError, summarizeInput } from './common.ts'
+import { contentText, formatInput, SendError, shellEntry, summarizeInput } from './common.ts'
 
 const root = () => process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude')
 
@@ -15,6 +15,16 @@ const KNOWN_STATUSES: AgentStatus[] = ['busy', 'waiting', 'idle']
 
 export function claudeStatus (status: unknown): AgentStatus {
   return KNOWN_STATUSES.find(known => known === status) ?? 'unknown'
+}
+
+function unescapeHtml (text: string) {
+  return text.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&#39;', '\'').replaceAll('&amp;', '&')
+}
+
+/** Output of a shell command that the user ran. Unlike the command, it is escaped. */
+function shellOutput (text: string): string | null {
+  const streams = [...text.matchAll(/<bash-(stdout|stderr)>([\s\S]*?)<\/bash-\1>/g)]
+  return streams.length > 0 ? unescapeHtml(streams.map(stream => stream[2]).filter(Boolean).join('\n')) : null
 }
 
 /** Turns slash command markup into what the user typed, and drops command output. */
@@ -32,6 +42,7 @@ function userText (text: string): string {
 export function claudeEntries (records: JsonRecord[]): SessionEntry[] {
   const entries: SessionEntry[] = []
   const tools = new Map<string, ToolEntry>()
+  let shell: ToolEntry | null = null
 
   for (const [index, record] of records.entries()) {
     const role = record.type
@@ -46,6 +57,20 @@ export function claudeEntries (records: JsonRecord[]): SessionEntry[] {
       case 'text': 
       case 'image': {
         const raw = block.type === 'image' ? '[image]' : block.text ?? ''
+        if (role === 'user') {
+          const command = raw.match(/^<bash-input>([\s\S]*)<\/bash-input>$/)?.[1]
+          if (command !== undefined) {
+            shell = shellEntry(base, command)
+            entries.push(shell)
+            continue
+          }
+          const output = raw.startsWith('<bash-std') ? shellOutput(raw) : null
+          if (output !== null) {
+            if (shell) {shell.output = output}
+            shell = null
+            continue
+          }
+        }
         const text = role === 'user' ? userText(raw) : raw.trim()
         if (text) {entries.push({ ...base, type: 'message', role, text })}
       
@@ -124,6 +149,12 @@ async function runningSessions (): Promise<ClaudeSession[]> {
   return sessions.filter(session => session !== null)
 }
 
+async function processOf (id: string): Promise<number> {
+  const session = (await runningSessions()).find(({ summary }) => summary.id === id)
+  if (!session) {throw new SendError('not-running')}
+  return session.pid
+}
+
 export const claudeProvider: AgentProvider = {
   kind: 'claude',
   async list () {
@@ -134,8 +165,9 @@ export const claudeProvider: AgentProvider = {
     return path ? claudeEntries((await readJsonl(path)).records) : []
   },
   async send (id, text) {
-    const session = (await runningSessions()).find(({ summary }) => summary.id === id)
-    if (!session) {throw new SendError('not-running')}
-    await sendToTerminal(session.pid, text)
+    await sendToTerminal(await processOf(id), text)
+  },
+  async runShell (id, command) {
+    await sendToTerminal(await processOf(id), command, { shell: true })
   },
 }
