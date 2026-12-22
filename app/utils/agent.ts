@@ -1,7 +1,7 @@
 export const agentKey = (agent: AgentSummary) => `${agent.kind}:${agent.id}`
 
 /** The sort is stable, so agents in the same directory keep the API order (status, then newest). */
-export function sortByDirectory (agents: AgentSummary[]) {
+export function sortByDirectory<T extends AgentSummary> (agents: T[]): T[] {
   return agents.toSorted((a, b) => a.cwd.localeCompare(b.cwd))
 }
 

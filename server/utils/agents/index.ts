@@ -1,4 +1,5 @@
 import type { AgentListResponse, AgentStatus, SessionEntry, SessionResponse } from '../../../shared/types/agent.ts'
+import { findRepository } from '../repository.ts'
 import { agyProvider } from './agy.ts'
 import { claudeProvider } from './claude.ts'
 import { codexProvider } from './codex.ts'
@@ -15,7 +16,9 @@ export async function listAgents (): Promise<AgentListResponse> {
   const response: AgentListResponse = { agents: [], errors: [] }
   await Promise.all(providers.map(async provider => {
     try {
-      response.agents.push(...await provider.list())
+      const agents = await provider.list()
+      response.agents.push(...await Promise.all(agents.map(async agent =>
+        ({ ...agent, repository: await findRepository(agent.cwd) }))))
     } catch (error) {
       // The state directory does not exist when the tool is not installed.
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {return}

@@ -1,35 +1,60 @@
 <template>
   <v-footer app>
-    <v-tabs
-      :aria-label="t('runningAgents')"
-      density="compact"
-      :model-value="selectedKey"
-      show-arrows
-    >
-      <v-tab
-        v-for="agent in sortByDirectory(agents)"
-        :key="agentKey(agent)"
-        :title="`${agent.title}\n${agent.cwd}`"
-        :value="agentKey(agent)"
-        @click="emit('select', agentKey(agent))"
+    <v-slide-group ref="group" :aria-label="t('runningAgents')" role="navigation" show-arrows>
+      <!-- The slide group handles focus and keys for direct children only, so the browser's behavior is kept here. -->
+      <section
+        v-for="{ repository, agents: members } in groups"
+        :key="repository"
+        class="group"
+        @focusin.stop
+        @keydown.stop
       >
-        <v-icon :icon="AGENT_KINDS[agent.kind].icon" start />
-        <span class="title">{{ agent.title }}</span>
+        <div class="repository" :title="repository">{{ repository.split('/').pop() || t('noRepository') }}</div>
 
-        <template #append>
-          <AgentStatusChip size="x-small" :status="agent.status" />
-        </template>
-      </v-tab>
-    </v-tabs>
+        <div class="sessions">
+          <v-btn
+            v-for="agent in members"
+            :key="agentKey(agent)"
+            :active="agentKey(agent) === selectedKey"
+            :aria-current="agentKey(agent) === selectedKey"
+            size="small"
+            :title="`${agent.title}\n${agent.cwd}`"
+            variant="text"
+            @click="emit('select', agentKey(agent))"
+          >
+            <v-icon :icon="AGENT_KINDS[agent.kind].icon" start />
+            <span class="title">{{ agent.title }}</span>
+
+            <template #append>
+              <AgentStatusChip size="x-small" :status="agent.status" />
+            </template>
+          </v-btn>
+        </div>
+      </section>
+    </v-slide-group>
   </v-footer>
 </template>
 
 <script setup lang="ts">
-  defineProps<{
-    agents: AgentSummary[]
+  const props = defineProps<{
+    agents: ListedAgent[]
     selectedKey: string | null
   }>()
   const emit = defineEmits<{ select: [key: string] }>()
+
+  const groups = computed(() =>
+    [...Map.groupBy(sortByDirectory(props.agents), agent => agent.repository)]
+      .map(([repository, agents]) => ({ repository, agents }))
+      .toSorted((a, b) => a.repository.localeCompare(b.repository)))
+
+  const group = useTemplateRef('group')
+
+  function showSelected () {
+    group.value?.$el.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+
+  onMounted(showSelected)
+  watch(() => props.selectedKey, showSelected, { flush: 'post' })
 
   const { t } = useI18n({ useScope: 'local' })
 </script>
@@ -38,12 +63,35 @@
 /* Vuetify's one-sided borders need its utility classes, which are disabled. */
 .v-footer {
   border-top: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
-  padding: 0;
+  padding: 4px 0;
 }
 
-.v-tabs {
-  min-width: 0; /* lets the tabs scroll instead of widening the footer */
+.v-slide-group {
+  min-width: 0; /* lets the list scroll instead of widening the footer */
   width: 100%;
+}
+
+.group {
+  padding-inline: 4px;
+}
+
+.group + .group {
+  border-inline-start: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+/* Stays in view while the sessions of a wide group are scrolled. */
+.repository {
+  font-size: 0.75rem;
+  inset-inline-start: 0;
+  opacity: var(--v-medium-emphasis-opacity);
+  padding-inline: 12px;
+  position: sticky;
+  white-space: nowrap;
+  width: fit-content;
+}
+
+.sessions {
+  display: flex;
 }
 
 .title {
@@ -56,6 +104,8 @@
 <i18n lang="yaml">
 ja:
   runningAgents: 起動中のエージェント
+  noRepository: その他
 en:
   runningAgents: Running agents
+  noRepository: Other
 </i18n>

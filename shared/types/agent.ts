@@ -11,8 +11,13 @@ export interface AgentSummary {
   updatedAt: number
 }
 
+export interface ListedAgent extends AgentSummary {
+  /** Root of the repository, shared by its worktrees. The working directory outside of repositories. */
+  repository: string
+}
+
 export interface AgentListResponse {
-  agents: AgentSummary[]
+  agents: ListedAgent[]
   /** Kinds whose local state could not be read */
   errors: AgentKind[]
 }
