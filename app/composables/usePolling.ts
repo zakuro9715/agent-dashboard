@@ -1,7 +1,5 @@
-const INTERVAL = 2000
-
 /** Repeats `request` while the page is visible, waiting for each response before the next. */
-export function usePolling<T> (request: () => Promise<T>) {
+export function usePolling<T> (request: () => Promise<T>, interval = 2000) {
   const data = shallowRef<T | null>(null)
   const error = shallowRef<unknown>(null)
   let generation = 0
@@ -19,7 +17,7 @@ export function usePolling<T> (request: () => Promise<T>) {
       if (current !== generation) {return}
       error.value = error_
     }
-    timer = setTimeout(poll, INTERVAL)
+    timer = setTimeout(poll, interval)
   }
 
   function stop () {

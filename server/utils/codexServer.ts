@@ -2,19 +2,19 @@ import WebSocket from 'ws'
 
 const TIMEOUT = 10_000
 
-/** Calls one method of the Codex app server that the running sessions share. */
-export function callCodexServer (socketPath: string, method: string, params: object): Promise<void> {
+/** Returns the result of one method of the Codex app server that the running sessions share. */
+export function callCodexServer (socketPath: string, method: string, params?: object): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(`ws+unix://${socketPath}:/`, { handshakeTimeout: TIMEOUT })
     const timer = setTimeout(() => finish(new Error(`${method} timed out`)), TIMEOUT)
 
-    function finish (error?: Error) {
+    function finish (error: Error | null, result?: unknown) {
       clearTimeout(timer)
       socket.close()
       if (error) {
         reject(error)
       } else {
-        resolve()
+        resolve(result)
       }
     }
 
@@ -37,7 +37,7 @@ export function callCodexServer (socketPath: string, method: string, params: obj
         send({ method: 'initialized' })
         send({ id: 2, method, params })
       } else {
-        finish()
+        finish(null, message.result)
       }
     })
   })

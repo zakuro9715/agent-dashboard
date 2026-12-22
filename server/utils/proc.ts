@@ -44,3 +44,6 @@ export async function openFilesOf (command: string): Promise<OpenFile[]> {
   }))
   return files.flat()
 }
+
+/** Processes that the dashboard started itself, which are not agents of the user. */
+export const ownProcesses = new Set<number>()

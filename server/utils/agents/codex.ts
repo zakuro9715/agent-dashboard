@@ -16,6 +16,8 @@ const execFileAsync = promisify(execFile)
 
 const root = () => process.env.CODEX_HOME || join(homedir(), '.codex')
 
+export const codexServerSocket = () => join(root(), 'app-server-control/app-server-control.sock')
+
 const ROLLOUT = /\/rollout-.*-([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})\.jsonl$/
 
 export function codexStatus (records: JsonRecord[]): AgentStatus {
@@ -128,7 +130,6 @@ export const codexProvider: AgentProvider = {
   },
   async runShell (id, command) {
     if (!(await openRollouts()).has(id)) {throw new SendError('not-running')}
-    const socket = join(root(), 'app-server-control/app-server-control.sock')
-    await callCodexServer(socket, 'thread/shellCommand', { threadId: id, command })
+    await callCodexServer(codexServerSocket(), 'thread/shellCommand', { threadId: id, command })
   },
 }

@@ -5,7 +5,7 @@ import { access, readdir, readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import {  readJsonl } from '../jsonl.ts'
-import { processStartTime } from '../proc.ts'
+import { ownProcesses, processStartTime } from '../proc.ts'
 import { sendToTerminal } from '../tmux.ts'
 import { contentText, formatInput, SendError, shellEntry, summarizeInput } from './common.ts'
 
@@ -146,7 +146,7 @@ async function runningSessions (): Promise<ClaudeSession[]> {
   const dir = join(root(), 'sessions')
   const files = (await readdir(dir)).filter(name => /^\d+\.json$/.test(name))
   const sessions = await Promise.all(files.map(name => readSession(join(dir, name))))
-  return sessions.filter(session => session !== null)
+  return sessions.filter(session => session !== null).filter(({ pid }) => !ownProcesses.has(pid))
 }
 
 async function processOf (id: string): Promise<number> {

@@ -6,6 +6,7 @@
       </template>
 
       <template #append>
+        <UsageSummary />
         <AgentStatusSummary v-if="data" :agents="data.agents" />
 
         <v-btn
