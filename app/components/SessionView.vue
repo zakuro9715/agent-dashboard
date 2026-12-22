@@ -24,14 +24,18 @@
           <SessionToolCall :tool="entry" />
         </v-col>
 
-        <v-col v-else :cols="entry.role === 'user' ? 10 : 12" :offset="entry.role === 'user' ? 2 : 0">
+        <v-col v-else :cols="entry.role === 'user' ? 10 : 12" md="10" :offset="entry.role === 'user' ? 2 : 0">
           <v-card
             :aria-label="t(`role.${entry.role}`)"
-            :color="entry.role === 'user' ? 'primary' : undefined"
+            :color="entry.role === 'user' ? 'primary' : 'secondary'"
             role="article"
-            :variant="entry.role === 'user' ? 'tonal' : 'text'"
+            variant="tonal"
           >
-            <v-card-text class="message">{{ entry.text }}</v-card-text>
+            <v-card-text v-if="entry.role === 'user'" class="message">{{ entry.text }}</v-card-text>
+
+            <v-card-text v-else>
+              <MarkdownText :text="entry.text" />
+            </v-card-text>
           </v-card>
         </v-col>
       </template>
@@ -91,7 +95,7 @@
 </script>
 
 <style scoped>
-/* Keeps the line breaks of plain text. Vuetify has no prop for this. */
+/* Keeps the line breaks of what the user typed. Vuetify has no prop for this. */
 .message {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
