@@ -1,6 +1,6 @@
 <template>
   <div>
-    <v-navigation-drawer v-model="listOpen" location="left" width="360">
+    <v-navigation-drawer v-model="listOpen" location="left">
       <AgentList
         :agents="data?.agents ?? null"
         :failed="!!error"
