@@ -19,18 +19,20 @@
     variant="tonal"
   />
 
-  <v-list :aria-label="t('runningAgents')" lines="two">
+  <v-list :aria-label="t('runningAgents')" lines="two" nav>
     <v-list-subheader>{{ t('runningAgents') }} {{ agents?.length }}</v-list-subheader>
 
     <v-list-item
-      v-for="agent in agents ?? []"
+      v-for="agent in sortedAgents"
       :key="agentKey(agent)"
       :active="agentKey(agent) === selectedKey"
       :prepend-icon="AGENT_KINDS[agent.kind].icon"
       :title="agent.title"
       @click="emit('select', agentKey(agent))"
     >
-      <v-list-item-subtitle :title="agent.cwd">{{ shortPath(agent.cwd) }}</v-list-item-subtitle>
+      <v-list-item-subtitle class="path" :title="agent.cwd">
+        <bdi dir="ltr">{{ agent.cwd }}</bdi>
+      </v-list-item-subtitle>
 
       <v-list-item-subtitle>
         {{ AGENT_KINDS[agent.kind].label }}
@@ -38,14 +40,14 @@
       </v-list-item-subtitle>
 
       <template #append>
-        <AgentStatusChip :status="agent.status" />
+        <AgentStatusChip size="x-small" :status="agent.status" />
       </template>
     </v-list-item>
   </v-list>
 </template>
 
 <script setup lang="ts">
-  defineProps<{
+  const props = defineProps<{
     agents: AgentSummary[] | null
     failed: boolean
     failedKinds: AgentKind[]
@@ -55,11 +57,9 @@
 
   const { t, locale } = useI18n({ useScope: 'local' })
 
-  /** The last two directories, which identify a repository or worktree. */
-  function shortPath (path: string) {
-    const parts = path.split('/').filter(Boolean)
-    return parts.length > 2 ? `…/${parts.slice(-2).join('/')}` : path
-  }
+  // The sort is stable, so agents in the same directory keep the API order (status, then newest).
+  const sortedAgents = computed(() =>
+    (props.agents ?? []).toSorted((a, b) => a.cwd.localeCompare(b.cwd)))
 
   function formatTime (time: number) {
     const date = new Date(time)
@@ -69,6 +69,16 @@
       : { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
   }
 </script>
+
+<style scoped>
+/* One line that keeps the end of the path: right-to-left overflow puts the ellipsis at the start. */
+.path {
+  direction: rtl;
+  display: block;
+  text-align: left;
+  white-space: nowrap;
+}
+</style>
 
 <i18n lang="yaml">
 ja:
