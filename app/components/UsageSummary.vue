@@ -12,7 +12,7 @@
 
         <template v-else>
           <span v-for="{ kind, limits } in summary" :key="kind" class="agent">
-            <v-icon :icon="AGENT_KINDS[kind].icon" :size="AGENT_KINDS[kind].iconSize" />
+            <v-icon :icon="AGENT_KINDS[kind].icon" size="14" />
 
             <span
               v-for="{ windowMinutes, usedPercent } in smAndDown ? [worstLimit(limits)] : byWindow(limits)"

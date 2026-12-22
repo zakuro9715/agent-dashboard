@@ -34,11 +34,7 @@
       </v-list-item-subtitle>
 
       <v-list-item-subtitle class="agent">
-        <v-icon
-          class="agent-icon"
-          :icon="AGENT_KINDS[agent.kind].icon"
-          :style="{ fontSize: `${AGENT_KINDS[agent.kind].iconSize}px` }"
-        />
+        <v-icon :icon="AGENT_KINDS[agent.kind].icon" size="13" />
 
         <span>{{ AGENT_KINDS[agent.kind].label }}</span>
         <AgentStatusChip class="status" size="x-small" :status="agent.status" />
@@ -99,13 +95,6 @@
 /* Pushes the status and the time to the right edge. */
 .status {
   margin-inline-start: auto;
-}
-
-/* The box matches the drawn shape, so it lines up with the text above. */
-.agent-icon {
-  height: 12px;
-  min-width: 0;
-  width: 12px;
 }
 </style>
 
