@@ -1,0 +1,48 @@
+export type AgentKind = 'claude' | 'codex' | 'agy'
+export type AgentStatus = 'busy' | 'waiting' | 'idle' | 'unknown'
+
+export interface AgentSummary {
+  kind: AgentKind
+  id: string
+  title: string
+  cwd: string
+  status: AgentStatus
+  /** Unix time in milliseconds */
+  updatedAt: number
+}
+
+export interface AgentListResponse {
+  agents: AgentSummary[]
+  /** Kinds whose local state could not be read */
+  errors: AgentKind[]
+}
+
+export interface MessageEntry {
+  id: string
+  type: 'message'
+  role: 'user' | 'assistant'
+  text: string
+  timestamp?: string
+}
+
+export interface ToolEntry {
+  id: string
+  type: 'tool'
+  name: string
+  summary: string
+  input: string
+  output?: string
+  isError?: boolean
+  inputTruncated?: boolean
+  outputTruncated?: boolean
+  timestamp?: string
+}
+
+export type SessionEntry = MessageEntry | ToolEntry
+
+export interface SessionResponse {
+  agent: AgentSummary
+  entries: SessionEntry[]
+  /** Number of older entries left out of `entries` */
+  omitted: number
+}
