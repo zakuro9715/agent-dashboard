@@ -1,9 +1,10 @@
 export const agentKey = (agent: AgentSummary) => `${agent.kind}:${agent.id}`
 
-export const AGENT_KINDS: Record<AgentKind, { label: string, icon: string }> = {
-  claude: { label: 'Claude Code', icon: 'mdi-asterisk' },
-  codex: { label: 'Codex', icon: 'mdi-code-braces' },
-  agy: { label: 'Antigravity', icon: 'mdi-orbit' },
+/** `iconSize` is in pixels, and makes the drawn shapes equally large despite their different margins. */
+export const AGENT_KINDS: Record<AgentKind, { label: string, icon: string, iconSize: number }> = {
+  claude: { label: 'Claude Code', icon: 'mdi-asterisk', iconSize: 16 },
+  codex: { label: 'Codex', icon: 'mdi-code-braces', iconSize: 16 },
+  agy: { label: 'Antigravity', icon: 'mdi-orbit', iconSize: 13 },
 }
 
 export const STATUS_STYLES: Record<AgentStatus, { color?: string, icon: string }> = {
