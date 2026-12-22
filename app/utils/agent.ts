@@ -1,5 +1,10 @@
 export const agentKey = (agent: AgentSummary) => `${agent.kind}:${agent.id}`
 
+/** The sort is stable, so agents in the same directory keep the API order (status, then newest). */
+export function sortByDirectory (agents: AgentSummary[]) {
+  return agents.toSorted((a, b) => a.cwd.localeCompare(b.cwd))
+}
+
 /** `iconSize` is in pixels, and makes the drawn shapes equally large despite their different margins. */
 export const AGENT_KINDS: Record<AgentKind, { label: string, icon: string, iconSize: number }> = {
   claude: { label: 'Claude Code', icon: 'mdi-asterisk', iconSize: 16 },

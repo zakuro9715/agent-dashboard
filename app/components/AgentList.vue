@@ -62,9 +62,7 @@
 
   const { t, locale } = useI18n({ useScope: 'local' })
 
-  // The sort is stable, so agents in the same directory keep the API order (status, then newest).
-  const sortedAgents = computed(() =>
-    (props.agents ?? []).toSorted((a, b) => a.cwd.localeCompare(b.cwd)))
+  const sortedAgents = computed(() => sortByDirectory(props.agents ?? []))
 
   function formatTime (time: number) {
     const date = new Date(time)

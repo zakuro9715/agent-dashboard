@@ -21,8 +21,6 @@
 </template>
 
 <script setup lang="ts">
-  const route = useRoute()
-  const router = useRouter()
   const listOpen = useAgentListOpen()
   const { mobile } = useDisplay()
 
@@ -32,14 +30,7 @@
 
   const { data, error } = useAgents()
 
-  const selectedKey = computed(() => {
-    const value = route.query.agent
-    return typeof value === 'string' && value.includes(':') ? value : null
-  })
-
-  function select (key: string) {
-    router.replace({ query: { ...route.query, agent: key } })
-  }
+  const { selectedKey, select } = useSelectedAgent()
 
   // Fix the first agent in the URL so that reordering the list does not change the selection.
   watch(data, value => {

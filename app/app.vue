@@ -16,6 +16,14 @@
       </template>
     </v-app-bar>
 
+    <!-- Before the page, so that it spans the window below the list and the session. -->
+    <AgentBar
+      v-if="data?.agents.length"
+      :agents="data.agents"
+      :selected-key="selectedKey"
+      @select="select"
+    />
+
     <v-main>
       <nuxt-page />
     </v-main>
@@ -25,6 +33,7 @@
 <script setup lang="ts">
   const listOpen = useAgentListOpen()
   const { data } = provideAgents()
+  const { selectedKey, select } = useSelectedAgent()
 
   const { t } = useI18n({ useScope: 'local' })
 </script>
