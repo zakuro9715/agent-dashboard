@@ -3,8 +3,10 @@ import { test } from 'node:test'
 import { agyEntries, agyStatus } from '../server/utils/agents/agy.ts'
 import { claudeEntries, claudeStatus } from '../server/utils/agents/claude.ts'
 import { codexEntries, codexStatus } from '../server/utils/agents/codex.ts'
-import { limitEntry } from '../server/utils/agents/index.ts'
+import { limitEntry, sendableText } from '../server/utils/agents/index.ts'
 import { parseJsonl } from '../server/utils/jsonl.ts'
+import { isLocalRequest } from '../server/utils/localRequest.ts'
+import { countEcho } from '../server/utils/tmux.ts'
 
 test('parseJsonl skips an incomplete last line', () => {
   assert.deepEqual(parseJsonl('{"a":1}\n\n{"b":'), [{ a: 1 }])
@@ -88,4 +90,28 @@ test('limitEntry marks truncated tool text', () => {
   assert.equal(entry.output?.length, 20_000)
   assert.equal(entry.outputTruncated, true)
   assert.equal(entry.inputTruncated, false)
+})
+
+test('sendableText trims text and rejects control characters', () => {
+  assert.equal(sendableText(' /plan a\r\n\tb \n'), '/plan a\n\tb')
+  for (const text of [undefined, 1, ' \n', 'a\u001B[201~b', 'a\u0003', 'a\u009Bb', 'x'.repeat(20_001)]) {
+    assert.throws(() => sendableText(text), { reason: 'invalid-text' })
+  }
+})
+
+test('countEcho finds wrapped text and long paste placeholders', () => {
+  const text = 'first line\nplease run the whole test suite again'
+  assert.equal(countEcho('│ > nothing here │', text), 0)
+  assert.equal(countEcho('│ please run the whole test su │\n│ ite again │', text), 1)
+  assert.equal(countEcho('> [Pasted text #1 +20 lines]', text), 1)
+})
+
+test('isLocalRequest rejects other sites', () => {
+  assert.ok(isLocalRequest('GET', 'localhost:3000'))
+  assert.ok(isLocalRequest('POST', '127.0.0.1:3000', 'http://127.0.0.1:3000'))
+  assert.ok(!isLocalRequest('GET', 'evil.example:3000'))
+  assert.ok(!isLocalRequest('POST', 'localhost:3000'))
+  assert.ok(!isLocalRequest('POST', 'localhost:3000', 'null'))
+  assert.ok(!isLocalRequest('POST', 'localhost:3000', 'https://evil.example'))
+  assert.ok(!isLocalRequest('POST', 'localhost:3000', 'http://localhost:4000'))
 })

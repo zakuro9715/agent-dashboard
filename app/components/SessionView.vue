@@ -46,6 +46,8 @@
       </v-col>
     </v-row>
   </v-container>
+
+  <SessionInput v-if="data && !ended" :agent="data.agent" @sent="followBottom" />
 </template>
 
 <script setup lang="ts">
@@ -71,6 +73,11 @@
     if (nearBottom) atBottom = true
     else if (window.scrollY < lastScrollY) atBottom = false
     lastScrollY = window.scrollY
+  }
+
+  function followBottom () {
+    atBottom = true
+    window.scrollTo(0, document.documentElement.scrollHeight)
   }
 
   onMounted(() => window.addEventListener('scroll', onScroll, { passive: true }))

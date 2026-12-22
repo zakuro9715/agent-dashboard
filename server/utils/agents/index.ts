@@ -2,12 +2,14 @@ import type { AgentListResponse, AgentStatus, SessionEntry, SessionResponse } fr
 import { agyProvider } from './agy.ts'
 import { claudeProvider } from './claude.ts'
 import { codexProvider } from './codex.ts'
+import { SendError } from './common.ts'
 
 const providers = [claudeProvider, codexProvider, agyProvider]
 
 const STATUS_ORDER: AgentStatus[] = ['busy', 'waiting', 'idle', 'unknown']
 const MAX_ENTRIES = 200
 const MAX_TEXT_LENGTH = 20_000
+const MAX_SENT_LENGTH = 20_000
 
 export async function listAgents (): Promise<AgentListResponse> {
   const response: AgentListResponse = { agents: [], errors: [] }
@@ -47,5 +49,30 @@ export async function readAgentSession (kind: string, id: string): Promise<Sessi
     agent,
     entries: entries.slice(-MAX_ENTRIES).map(entry => limitEntry(entry)),
     omitted: Math.max(0, entries.length - MAX_ENTRIES),
+  }
+}
+
+/** Returns the text to send, without trailing blanks. Control characters could act as keys in a terminal. */
+export function sendableText (text: unknown): string {
+  const value = typeof text === 'string' ? text.replace(/\r\n?/g, '\n').trim() : ''
+  // eslint-disable-next-line no-control-regex
+  if (!value || value.length > MAX_SENT_LENGTH || /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/.test(value)) {
+    throw new SendError('invalid-text')
+  }
+  return value
+}
+
+export async function sendToAgent (kind: string, id: string, text: unknown): Promise<void> {
+  const value = sendableText(text)
+  const provider = providers.find(provider => provider.kind === kind)
+  const agent = (await provider?.list())?.find(agent => agent.id === id)
+  if (!provider || !agent) {throw new SendError('not-running')}
+  if (agent.status === 'waiting') {throw new SendError('waiting')}
+  try {
+    await provider.send(agent.id, value)
+  } catch (error) {
+    if (error instanceof SendError) {throw error}
+    console.error(`Failed to send to a ${kind} agent`, error)
+    throw new SendError('failed', { cause: error })
   }
 }

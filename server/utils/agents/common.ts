@@ -1,9 +1,20 @@
-import type { AgentKind, AgentSummary, SessionEntry } from '../../../shared/types/agent.ts'
+import type { AgentKind, AgentSummary, SendFailure, SessionEntry } from '../../../shared/types/agent.ts'
 
 export interface AgentProvider {
   kind: AgentKind
   list: () => Promise<AgentSummary[]>
   read: (id: string) => Promise<SessionEntry[]>
+  /** Submits text as if the user typed it. Throws a SendError when it was not submitted. */
+  send: (id: string, text: string) => Promise<void>
+}
+
+export class SendError extends Error {
+  readonly reason: SendFailure
+
+  constructor (reason: SendFailure, options?: ErrorOptions) {
+    super(`Could not send to the agent: ${reason}`, options)
+    this.reason = reason
+  }
 }
 
 const SUMMARY_LENGTH = 160

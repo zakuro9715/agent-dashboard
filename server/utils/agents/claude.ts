@@ -6,7 +6,8 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import {  readJsonl } from '../jsonl.ts'
 import { processStartTime } from '../proc.ts'
-import { contentText, formatInput, summarizeInput } from './common.ts'
+import { sendToTerminal } from '../tmux.ts'
+import { contentText, formatInput, SendError, summarizeInput } from './common.ts'
 
 const root = () => process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude')
 
@@ -87,7 +88,12 @@ async function findTranscript (id: string): Promise<string | null> {
   return null
 }
 
-async function readSession (path: string): Promise<AgentSummary | null> {
+interface ClaudeSession {
+  pid: number
+  summary: AgentSummary
+}
+
+async function readSession (path: string): Promise<ClaudeSession | null> {
   let session: JsonRecord
   try {
     session = JSON.parse(await readFile(path, 'utf8'))
@@ -99,25 +105,37 @@ async function readSession (path: string): Promise<AgentSummary | null> {
   // A different start time means that the pid was reused by another process.
   if (!startTime || (session.procStart && String(session.procStart) !== startTime)) {return null}
   return {
-    kind: 'claude',
-    id: session.sessionId,
-    title: session.name || session.sessionId,
-    cwd: session.cwd ?? '',
-    status: claudeStatus(session.status),
-    updatedAt: session.updatedAt ?? session.startedAt ?? 0,
+    pid: session.pid,
+    summary: {
+      kind: 'claude',
+      id: session.sessionId,
+      title: session.name || session.sessionId,
+      cwd: session.cwd ?? '',
+      status: claudeStatus(session.status),
+      updatedAt: session.updatedAt ?? session.startedAt ?? 0,
+    },
   }
+}
+
+async function runningSessions (): Promise<ClaudeSession[]> {
+  const dir = join(root(), 'sessions')
+  const files = (await readdir(dir)).filter(name => /^\d+\.json$/.test(name))
+  const sessions = await Promise.all(files.map(name => readSession(join(dir, name))))
+  return sessions.filter(session => session !== null)
 }
 
 export const claudeProvider: AgentProvider = {
   kind: 'claude',
   async list () {
-    const dir = join(root(), 'sessions')
-    const files = (await readdir(dir)).filter(name => /^\d+\.json$/.test(name))
-    const sessions = await Promise.all(files.map(name => readSession(join(dir, name))))
-    return sessions.filter(session => session !== null)
+    return (await runningSessions()).map(session => session.summary)
   },
   async read (id) {
     const path = await findTranscript(id)
     return path ? claudeEntries((await readJsonl(path)).records) : []
+  },
+  async send (id, text) {
+    const session = (await runningSessions()).find(({ summary }) => summary.id === id)
+    if (!session) {throw new SendError('not-running')}
+    await sendToTerminal(session.pid, text)
   },
 }

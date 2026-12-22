@@ -1,12 +1,17 @@
 import type { AgentStatus, AgentSummary, SessionEntry, ToolEntry } from '../../../shared/types/agent.ts'
 import type {JsonRecord} from '../jsonl.ts';
 import type { AgentProvider } from './common.ts'
+import { execFile } from 'node:child_process'
+import { readlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { promisify } from 'node:util'
 import {  readJsonl } from '../jsonl.ts'
 import { openFilesOf } from '../proc.ts'
 import { queryRow } from '../sqlite.ts'
-import { contentText, formatInput, summarizeInput } from './common.ts'
+import { contentText, formatInput, SendError, summarizeInput } from './common.ts'
+
+const execFileAsync = promisify(execFile)
 
 const root = () => process.env.CODEX_HOME || join(homedir(), '.codex')
 
@@ -71,12 +76,17 @@ export function codexEntries (records: JsonRecord[]): SessionEntry[] {
   return entries
 }
 
-async function openRollouts (): Promise<Map<string, string>> {
+interface Rollout {
+  pid: number
+  path: string
+}
+
+async function openRollouts (): Promise<Map<string, Rollout>> {
   const sessions = join(root(), 'sessions/')
-  const rollouts = new Map<string, string>()
-  for (const path of await openFilesOf('codex')) {
-    const id = path.startsWith(sessions) && path.match(ROLLOUT)?.[1]
-    if (id) {rollouts.set(id, path)}
+  const rollouts = new Map<string, Rollout>()
+  for (const file of await openFilesOf('codex')) {
+    const id = file.path.startsWith(sessions) && file.path.match(ROLLOUT)?.[1]
+    if (id) {rollouts.set(id, file)}
   }
   return rollouts
 }
@@ -85,7 +95,7 @@ export const codexProvider: AgentProvider = {
   kind: 'codex',
   async list () {
     const rollouts = await openRollouts()
-    return Promise.all([...rollouts].map(async ([id, path]): Promise<AgentSummary> => {
+    return Promise.all([...rollouts].map(async ([id, { path }]): Promise<AgentSummary> => {
       const { records, mtimeMs } = await readJsonl(path)
       const thread = queryRow(join(root(), 'state_5.sqlite'), 'select * from threads where id = ?', id)
       const meta = records.find(record => record.type === 'session_meta')?.payload
@@ -100,7 +110,15 @@ export const codexProvider: AgentProvider = {
     }))
   },
   async read (id) {
-    const path = (await openRollouts()).get(id)
+    const path = (await openRollouts()).get(id)?.path
     return path ? codexEntries((await readJsonl(path)).records) : []
+  },
+  async send (id, text) {
+    const rollout = (await openRollouts()).get(id)
+    if (!rollout) {throw new SendError('not-running')}
+    // Many threads can share one process, so the thread is addressed by id instead of by terminal.
+    // The executable of that process is used to match its version.
+    const codex = await readlink(`/proc/${rollout.pid}/exe`)
+    await execFileAsync(codex, ['queue', `--thread=${id}`, `--message=${text}`], { timeout: 15_000 })
   },
 }

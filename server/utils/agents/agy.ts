@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url'
 import {  readJsonl } from '../jsonl.ts'
 import { openFilesOf } from '../proc.ts'
 import { queryRow } from '../sqlite.ts'
-import { formatInput, summarizeInput } from './common.ts'
+import { sendToTerminal } from '../tmux.ts'
+import { formatInput, SendError, summarizeInput } from './common.ts'
 
 const root = () => join(homedir(), '.gemini/antigravity-cli')
 
@@ -68,13 +69,18 @@ function workspacePath (uris: unknown): string {
   }
 }
 
+/** Process ids of the running conversations. */
+async function runningConversations (): Promise<Map<string, number>> {
+  const presence = join(root(), 'presence/')
+  const locks = (await openFilesOf('agy'))
+    .filter(({ path }) => path.startsWith(presence) && path.endsWith('.lock'))
+  return new Map(locks.map(({ pid, path }) => [path.slice(presence.length, -'.lock'.length), pid]))
+}
+
 export const agyProvider: AgentProvider = {
   kind: 'agy',
   async list () {
-    const presence = join(root(), 'presence/')
-    const ids = (await openFilesOf('agy'))
-      .filter(path => path.startsWith(presence) && path.endsWith('.lock'))
-      .map(path => path.slice(presence.length, -'.lock'.length))
+    const ids = [...(await runningConversations()).keys()]
     return Promise.all(ids.map(async (id): Promise<AgentSummary> => {
       // A new conversation has no transcript until the first prompt.
       const { records, mtimeMs } = await readJsonl(transcriptPath(id)).catch(() => ({ records: [], mtimeMs: 0 }))
@@ -96,5 +102,10 @@ export const agyProvider: AgentProvider = {
   async read (id) {
     const transcript = await readJsonl(transcriptPath(id)).catch(() => null)
     return transcript ? agyEntries(transcript.records) : []
+  },
+  async send (id, text) {
+    const pid = (await runningConversations()).get(id)
+    if (pid === undefined) {throw new SendError('not-running')}
+    await sendToTerminal(pid, text)
   },
 }

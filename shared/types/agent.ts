@@ -38,6 +38,18 @@ export interface ToolEntry {
   timestamp?: string
 }
 
+export type SendFailure =
+  | 'invalid-text'
+  | 'not-running'
+  /** The agent is asking a question that only its terminal can answer */
+  | 'waiting'
+  /** The agent does not run in a tmux pane */
+  | 'no-terminal'
+  | 'terminal-busy'
+  /** The text did not show up in the terminal, so it was not submitted */
+  | 'not-accepted'
+  | 'failed'
+
 export type SessionEntry = MessageEntry | ToolEntry
 
 export interface SessionResponse {
