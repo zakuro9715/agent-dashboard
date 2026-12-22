@@ -6,6 +6,8 @@
       </template>
 
       <template #append>
+        <AgentStatusSummary v-if="data" :agents="data.agents" />
+
         <v-btn
           :aria-label="t('toggleTheme')"
           icon="mdi-theme-light-dark"
@@ -22,6 +24,7 @@
 
 <script setup lang="ts">
   const listOpen = useAgentListOpen()
+  const { data } = provideAgents()
 
   const { t } = useI18n({ useScope: 'local' })
 </script>

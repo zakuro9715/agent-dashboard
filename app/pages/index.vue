@@ -30,7 +30,7 @@
     listOpen.value = !mobile.value
   })
 
-  const { data, error } = usePolling(() => $fetch<AgentListResponse>('/api/agents'))
+  const { data, error } = useAgents()
 
   const selectedKey = computed(() => {
     const value = route.query.agent
@@ -45,7 +45,7 @@
   watch(data, value => {
     const first = value?.agents[0]
     if (!selectedKey.value && first) select(agentKey(first))
-  })
+  }, { immediate: true })
 
   const { t } = useI18n({ useScope: 'local' })
 </script>
