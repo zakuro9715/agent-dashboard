@@ -1,5 +1,16 @@
 <template>
+  <v-icon
+    v-if="iconOnly"
+    :aria-hidden="false"
+    :aria-label="label"
+    :color="STATUS_STYLES[status].color"
+    :icon="STATUS_STYLES[status].icon"
+    role="img"
+    :title="label"
+  />
+
   <v-chip
+    v-else
     :color="STATUS_STYLES[status].color"
     :prepend-icon="STATUS_STYLES[status].icon"
     size="small"
@@ -14,6 +25,8 @@
     status: AgentStatus
     /** Shown after the status, or in place of it on narrow screens */
     count?: number
+    /** Leaves out the text where space is short */
+    iconOnly?: boolean
   }>()
 
   const { xs } = useDisplay()

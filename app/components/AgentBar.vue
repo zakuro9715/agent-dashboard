@@ -26,7 +26,7 @@
             <span class="title">{{ agent.title }}</span>
 
             <template #append>
-              <AgentStatusChip size="x-small" :status="agent.status" />
+              <AgentStatusChip icon-only :status="agent.status" />
             </template>
           </v-btn>
         </div>
@@ -84,7 +84,7 @@
   font-size: 0.75rem;
   inset-inline-start: 0;
   opacity: var(--v-medium-emphasis-opacity);
-  padding-inline: 12px;
+  padding-inline: 8px;
   position: sticky;
   white-space: nowrap;
   width: fit-content;
@@ -94,8 +94,12 @@
   display: flex;
 }
 
+.v-btn {
+  padding-inline: 8px;
+}
+
 .title {
-  max-width: 140px;
+  max-width: 120px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
