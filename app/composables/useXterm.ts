@@ -3,6 +3,18 @@ import type { ITerminalOptions, Terminal } from '@xterm/xterm'
 import type { ShallowRef } from 'vue'
 import '@xterm/xterm/css/xterm.css'
 
+/** The server answers these queries already. A second answer would show up as typed text. */
+function ignoreQueries ({ parser }: Terminal) {
+  const ignore = () => true
+  for (const id of [
+    { final: 'c' }, { prefix: '>', final: 'c' }, { prefix: '=', final: 'c' }, { prefix: '>', final: 'q' },
+    { final: 'n' }, { prefix: '?', final: 'n' }, { final: 't' }, { prefix: '?', final: 'u' },
+    { intermediates: '$', final: 'p' }, { prefix: '?', intermediates: '$', final: 'p' },
+  ]) {parser.registerCsiHandler(id, ignore)}
+  parser.registerDcsHandler({ intermediates: '$', final: 'q' }, ignore)
+  for (const id of [4, 10, 11, 12]) {parser.registerOscHandler(id, ignore)}
+}
+
 /** Creates a terminal in the container once it is mounted. It follows the theme. */
 export function useXterm (container: Readonly<ShallowRef<HTMLElement | null>>, options: ITerminalOptions, onReady: () => void) {
   const theme = useTheme()
@@ -40,6 +52,7 @@ export function useXterm (container: Readonly<ShallowRef<HTMLElement | null>>, o
     // Programs expect emojis to take two columns.
     terminal.loadAddon(new Unicode11Addon())
     terminal.unicode.activeVersion = '11'
+    ignoreQueries(terminal)
     updateTheme()
     terminal.open(container.value)
     // Copies the selection if there is one. Otherwise the shell gets Ctrl+C.

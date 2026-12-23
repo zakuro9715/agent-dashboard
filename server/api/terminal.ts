@@ -3,7 +3,7 @@ import type { TerminalView } from '../utils/terminal.ts'
 import { findAgent, findAgentScreen } from '../utils/agents/index.ts'
 import { viewAgentScreen } from '../utils/agentScreen.ts'
 import { isLocalRequest } from '../utils/localRequest.ts'
-import { closeTerminal, viewTerminal } from '../utils/terminal.ts'
+import { closeShell, viewShell } from '../utils/terminal.ts'
 
 const views = new Map<string, { agent: string, view: TerminalView }>()
 
@@ -33,14 +33,22 @@ export default defineWebSocketHandler({
         return
       }
       const ofAgent = query.get('view') === 'agent'
-      const screen = ofAgent ? await findAgentScreen(...parseKey(agent)) : null
+      const screen = ofAgent ? await findAgentScreen(running) : null
       if (ofAgent && !screen) {
         send({ type: 'no-terminal' })
         return
       }
       // The page may have been left in the meantime.
       if (peer.websocket.readyState !== 1) {return}
-      views.set(peer.id, { agent, view: screen ? viewAgentScreen(screen.pid, screen.pane, send) : viewTerminal(agent, running.cwd, send) })
+      let view: TerminalView
+      if (!screen) {
+        view = viewShell(agent, running.cwd, send)
+      } else if ('terminal' in screen) {
+        view = screen.terminal.attach(send)
+      } else {
+        view = viewAgentScreen(screen.pid, screen.pane, send)
+      }
+      views.set(peer.id, { agent, view })
     } catch (error) {
       console.error('Failed to open a terminal', error)
       send({ type: 'failed' })
@@ -53,6 +61,6 @@ export default defineWebSocketHandler({
     const closed = views.get(peer.id)
     views.delete(peer.id)
     // Without the agent, there is no way back to its terminal.
-    if (closed?.view.detach() && !await findAgent(...parseKey(closed.agent))) {closeTerminal(closed.agent)}
+    if (closed?.view.detach() && !await findAgent(...parseKey(closed.agent))) {closeShell(closed.agent)}
   },
 })

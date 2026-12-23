@@ -31,6 +31,13 @@ export function closePane ({ keys, active }: Panes, key: string): Panes {
   return { keys: rest, active: Math.max(0, Math.min(index < active ? active - 1 : active, rest.length - 1)) }
 }
 
+/** Shows an agent under its new key in the same pane. */
+export function renamePane ({ keys, active }: Panes, key: string, next: string): Panes {
+  if (!keys.includes(key)) {return { keys, active }}
+  if (keys.includes(next)) {return closePane({ keys, active }, key)}
+  return { keys: keys.with(keys.indexOf(key), next), active }
+}
+
 /** Shows exactly these agents. When they are what is open already, goes back to the active one alone. */
 export function togglePanes ({ keys, active }: Panes, group: string[]): Panes {
   const next = group.slice(0, MAX_PANES)

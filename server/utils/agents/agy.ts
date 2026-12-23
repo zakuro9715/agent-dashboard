@@ -6,8 +6,8 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {  readJsonl } from '../jsonl.ts'
 import { openFilesOf } from '../proc.ts'
+import { sendToTerminal } from '../sendText.ts'
 import { queryRow } from '../sqlite.ts'
-import { sendToTerminal } from '../tmux.ts'
 import { formatInput, SendError, summarizeInput } from './common.ts'
 
 const root = () => join(homedir(), '.gemini/antigravity-cli')

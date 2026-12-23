@@ -8,6 +8,7 @@
         :open-keys="openKeys"
         :selected-key="selectedKey"
         @select="select"
+        @started="select($event)"
       />
     </v-navigation-drawer>
 
@@ -26,6 +27,7 @@
         @focusin="select(key)"
         @open="select($event, true)"
         @pointerdown="select(key)"
+        @rename="rename(key, $event)"
       />
     </div>
 
@@ -47,7 +49,7 @@
 
   const { data, error } = useAgents()
 
-  const { panes, selectedKey, openKeys, select, close } = usePanes()
+  const { panes, selectedKey, openKeys, select, close, rename } = usePanes()
 
   // Narrow screens have room for one session. The other panes come back on a wider one.
   const visibleKeys = computed(() => mobile.value ? panes.value.keys.slice(panes.value.active).slice(0, 1) : panes.value.keys)

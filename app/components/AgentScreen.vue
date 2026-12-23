@@ -6,11 +6,25 @@
       density="compact"
       :text="t(state)"
       tile
-      :type="state === 'exited' ? 'info' : 'error'"
+      :type="state === 'exited' || state === 'no-terminal' ? 'info' : 'error'"
       variant="tonal"
     >
       <template v-if="state !== 'not-running'" #append>
-        <v-btn size="small" :text="t('reopen')" variant="text" @click="open" />
+        <v-btn
+          v-if="state === 'no-terminal'"
+          size="small"
+          :text="t('move')"
+          variant="text"
+          @click="emit('move')"
+        />
+
+        <v-btn
+          v-else
+          size="small"
+          :text="t('reopen')"
+          variant="text"
+          @click="open"
+        />
       </template>
     </v-alert>
 
@@ -22,6 +36,8 @@
 
 <script setup lang="ts">
   const props = defineProps<{ sessionKey: string, visible: boolean }>()
+  /** Asks to open the agent in a terminal of the dashboard */
+  const emit = defineEmits<{ move: [] }>()
 
   const container = useTemplateRef('container')
   const scroller = useTemplateRef('scroller')
@@ -30,19 +46,31 @@
   const { state, connect, send } = useTerminalSocket(
     () => `/api/terminal?view=agent&agent=${encodeURIComponent(props.sessionKey)}`,
     message => {
-      if (message.type === 'screen') {
-        // Output is processed later, so the size has to wait for what came before.
-        terminal()?.write('\u001Bc', () => {
-          terminal()?.resize(message.cols, message.rows)
-          showInput()
-        })
+      if (message.type === 'output') {
+        terminal()?.write(message.data, () => send({ type: 'ack', length: message.data.length }))
+        return
       }
-      terminal()?.write(message.data)
+      // Output is processed later, so the size has to wait for what came before.
+      terminal()?.write('\u001Bc', () => {
+        ownSize = message.type === 'replay'
+        terminal()?.resize(message.cols, message.rows)
+      })
+      terminal()?.write(message.data, fit)
     },
   )
 
-  /** The size belongs to the agent's own terminal, so it may not fit. Agents have their input at the bottom. */
-  function showInput () {
+  /** Whether the agent runs in a terminal of the dashboard, which has the size of this pane */
+  let ownSize = false
+
+  function fit () {
+    if (ownSize) {
+      const size = fittingSize()
+      if (!size) return
+      terminal()?.resize(size.cols, size.rows)
+      send({ type: 'resize', cols: size.cols, rows: size.rows })
+      return
+    }
+    // The size belongs to another terminal, so it may not fit. Agents have their input at the bottom.
     if (!scroller.value) return
     // The scrollable height can still be that of a larger screen.
     const height = container.value?.querySelector('.xterm-screen')?.clientHeight ?? 0
@@ -64,29 +92,19 @@
     terminal()?.focus()
   }
 
-  /** Only tmux knows whether the agent wants pasted text to be marked. */
+  /** Only the server knows whether the agent wants pasted text to be marked. */
   function paste (event: ClipboardEvent) {
     const data = event.clipboardData?.getData('text/plain')
     if (data) send({ type: 'paste', data })
   }
 
-  const { terminal } = useXterm(container, { scrollback: 5000 }, () => {
+  const { terminal, fittingSize } = useXterm(container, { scrollback: 5000 }, () => {
     const screen = terminal()!
-    // The agent's own terminal answers these queries already. A second answer would show up as typed text.
-    const ignore = () => true
-    for (const id of [
-      { final: 'c' }, { prefix: '>', final: 'c' }, { prefix: '=', final: 'c' }, { prefix: '>', final: 'q' },
-      { final: 'n' }, { prefix: '?', final: 'n' }, { final: 't' }, { prefix: '?', final: 'u' },
-      { intermediates: '$', final: 'p' }, { prefix: '?', intermediates: '$', final: 'p' },
-    ]) screen.parser.registerCsiHandler(id, ignore)
-    screen.parser.registerDcsHandler({ intermediates: '$', final: 'q' }, ignore)
-    for (const id of [4, 10, 11, 12]) screen.parser.registerOscHandler(id, ignore)
-
     screen.onData(data => {
-      // The agent should not take this page for its own terminal losing the focus.
-      if (data !== '\u001B[I' && data !== '\u001B[O') send({ type: 'input', data })
+      // The agent should not take this page for its other terminal losing the focus.
+      if (ownSize || (data !== '\u001B[I' && data !== '\u001B[O')) send({ type: 'input', data })
     })
-    resizeObserver = new ResizeObserver(showInput)
+    resizeObserver = new ResizeObserver(fit)
     resizeObserver.observe(scroller.value!)
     open()
   })
@@ -106,14 +124,16 @@
 ja:
   exited: エージェントの画面が閉じました
   not-running: このエージェントは終了しています
-  no-terminal: tmux の中にこのエージェントの画面が見つかりません
+  no-terminal: 別の端末で動いているため、画面を表示できません
+  move: ここで開く
   failed: 画面を開けませんでした
   disconnected: サーバーとの接続が切れました
   reopen: 開き直す
 en:
   exited: The agent's screen was closed
   not-running: This agent has ended
-  no-terminal: Could not find the screen of this agent in tmux
+  no-terminal: Cannot show the screen, because the agent runs in another terminal
+  move: Open here
   failed: Could not open the screen
   disconnected: The connection to the server was lost
   reopen: Reopen

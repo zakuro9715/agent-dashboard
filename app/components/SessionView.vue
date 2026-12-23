@@ -81,10 +81,28 @@
     <AgentScreen
       v-if="screenOpened"
       v-show="tab === 'screen'"
+      :key="screenVersion"
       class="flex-1-1-0"
       :session-key="sessionKey"
       :visible="tab === 'screen'"
+      @move="moveHere"
     />
+
+    <v-dialog v-model="confirming" max-width="480">
+      <v-card :title="t('moveTitle')">
+        <v-card-text>
+          <p>{{ t('moveText') }}</p>
+          <p v-if="data?.agent.status === 'busy'" class="mt-2 text-warning">{{ t('moveBusy') }}</p>
+        </v-card-text>
+
+        <v-card-actions>
+          <v-btn :text="t('cancel')" @click="confirming = false" />
+          <v-btn color="primary" :text="t('move')" variant="tonal" @click="resume(true)" />
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <v-snackbar color="error" :model-value="!!failure" :text="t('startFailed')" @update:model-value="failure = null" />
 
     <TerminalView
       v-if="terminalOpened"
@@ -144,7 +162,17 @@
               :text="ended ? t('ended') : t('sessionError')"
               :type="ended ? 'info' : 'error'"
               variant="tonal"
-            />
+            >
+              <template v-if="ended && data && hasSession" #append>
+                <v-btn
+                  :loading="starting"
+                  size="small"
+                  :text="t('resume')"
+                  variant="text"
+                  @click="resume()"
+                />
+              </template>
+            </v-alert>
           </v-col>
         </v-row>
       </v-container>
@@ -165,7 +193,7 @@
     /** Leaves space beside the messages, to tell the two sides apart */
     wide: boolean
   }>()
-  const emit = defineEmits<{ close: [], open: [key: string] }>()
+  const emit = defineEmits<{ close: [], open: [key: string], rename: [key: string] }>()
 
   const { data, error, refresh } = usePolling(() => $fetch<SessionResponse>(agentUrl(props.sessionKey)))
 
@@ -176,8 +204,11 @@
   const otherAgents = computed(() =>
     sortByDirectory(agents.value?.agents ?? []).filter(agent => !panes.value.keys.includes(agentKey(agent))))
 
-  const tab = ref<'conversation' | 'screen' | 'terminal' | 'git'>('conversation')
-  const screenOpened = ref(false)
+  const { started, starting, failure, start } = useStartAgent()
+  const isNew = started.value.includes(props.sessionKey)
+  const tab = ref<'conversation' | 'screen' | 'terminal' | 'git'>(isNew ? 'screen' : 'conversation')
+  const screenOpened = ref(isNew)
+  const screenVersion = ref(0)
   const terminalOpened = ref(false)
   const gitOpened = ref(false)
   watch(tab, () => {
@@ -185,6 +216,33 @@
     if (tab.value === 'terminal') terminalOpened.value = true
     if (tab.value === 'git') gitOpened.value = true
   })
+
+  // Agents get their id with their first session. Before that, they are known by their process.
+  const hasSession = computed(() => !props.sessionKey.includes(':pid-'))
+  watch(data, value => {
+    if (!value || agentKey(value.agent) === props.sessionKey) return
+    started.value = [...started.value, agentKey(value.agent)]
+    emit('rename', agentKey(value.agent))
+  })
+
+  const confirming = ref(false)
+
+  function moveHere () {
+    // Only Codex can show a session in several terminals.
+    if (data.value?.agent.kind === 'codex') resume()
+    else confirming.value = true
+  }
+
+  /** Continues the session in a terminal of the dashboard. */
+  async function resume (takeover = false) {
+    confirming.value = false
+    if (!data.value) return
+    const { kind, id, cwd } = data.value.agent
+    if (!await start({ kind, cwd, resume: id, takeover })) return
+    screenVersion.value++
+    tab.value = 'screen'
+    refresh()
+  }
 
   const pane = useTemplateRef('pane')
 
@@ -246,6 +304,13 @@ ja:
   conversation: 会話
   screen: エージェント
   terminal: ターミナル
+  resume: ここで再開
+  startFailed: ここで開けませんでした
+  moveTitle: ここで開き直しますか？
+  moveText: 別の端末で動いているエージェントを終了し、同じ会話をダッシュボードで再開します。サーバーを止めると、このエージェントも終了します。
+  moveBusy: 処理中です。進行中の作業は中断されます。
+  move: 終了してここで開く
+  cancel: キャンセル
   addPane: ペインを追加
   addPaneHint: 新しいペインで開く（一覧を Ctrl+クリックでも可）
   closePane: ペインを閉じる
@@ -260,6 +325,13 @@ en:
   conversation: Conversation
   screen: Agent
   terminal: Terminal
+  resume: Resume here
+  startFailed: Could not open it here
+  moveTitle: Reopen here?
+  moveText: This ends the agent in its other terminal and resumes the same conversation in the dashboard. It will end when the server is stopped.
+  moveBusy: The agent is busy. Its current work will be interrupted.
+  move: End it and open here
+  cancel: Cancel
   addPane: Add pane
   addPaneHint: Open in a new pane (or Ctrl+click in a list)
   closePane: Close pane

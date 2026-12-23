@@ -1,12 +1,14 @@
+import { closeHostedAgents } from '../utils/agentHost.ts'
 import { stopAllCommands } from '../utils/shell.ts'
-import { closeAllTerminals } from '../utils/terminal.ts'
+import { closeAllShells } from '../utils/terminal.ts'
 
 function stopAll () {
   stopAllCommands()
-  closeAllTerminals()
+  closeAllShells()
+  closeHostedAgents()
 }
 
-// Nobody could stop the commands and shells from the dashboard after the server has ended.
+// Nobody could stop the commands, shells, and agents from the dashboard after the server has ended.
 export default defineNitroPlugin(nitro => {
   nitro.hooks.hook('close', stopAll)
   process.once('exit', stopAll)

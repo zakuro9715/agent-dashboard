@@ -40,12 +40,18 @@ test('drawSnapshot restores the modes of the pane', () => {
 
 test('matchCodexScreen finds the terminal of a thread without guessing', () => {
   const thread = (id: string, cwd: string, title: string) => ({ id, cwd, title })
-  const screen = (pid: number, cwd: string, title: string) => ({ pid, cwd, title })
-  const [a, b, fresh] = [thread('a', '/x', 'Fix the parser'), thread('b', '/x', 'Write docs'), thread('n', '/y', 'n')]
+  const screen = (pid: number, cwd: string, title: string, startedAt = 0) => ({ pid, cwd, title, startedAt })
+  const [a, b, fresh] = [thread('a', '/x', 'Fix the parser'), thread('b', '/x', 'Write docs'), thread('ffffffff-ffff', '/y', 'n')]
   const threads = [a, b, fresh]
   const screens = [screen(1, '/x', 'Write docs | x'), screen(2, '/x', '⠋ Fix the parser | x'), screen(3, '/y', 'y')]
   assert.deepEqual(threads.map(item => matchCodexScreen(item, threads, screens)), [2, 1, 3])
   assert.equal(matchCodexScreen(a, threads, [screen(4, '/x', 'Fix the p… | x')]), 4)
+
+  // A terminal that is newer than a thread without a terminal belongs to another thread.
+  const old = thread('01a2a02a-af3e-7bc1-9b95-430daeb2cd00', '/z', 'Old')
+  const created = Number.parseInt('01a2a02aaf3e', 16)
+  assert.equal(matchCodexScreen(old, [old], [screen(6, '/z', 'z', created - 1000)]), 6)
+  assert.equal(matchCodexScreen(old, [old], [screen(6, '/z', 'z', created + 60_000)]), null)
 
   // The terminal of this thread was closed, and the remaining one shows another thread.
   assert.equal(matchCodexScreen(a, threads, [screen(1, '/x', 'Write docs | x')]), null)

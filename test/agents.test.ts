@@ -10,7 +10,7 @@ import { limitEntry, sendableText, sendToAgent } from '../server/utils/agents/in
 import { parseJsonl } from '../server/utils/jsonl.ts'
 import { isLocalRequest } from '../server/utils/localRequest.ts'
 import { findRepository, worktreeRepository } from '../server/utils/repository.ts'
-import { countEcho } from '../server/utils/tmux.ts'
+import { countEcho } from '../server/utils/sendText.ts'
 
 test('parseJsonl skips an incomplete last line', () => {
   assert.deepEqual(parseJsonl('{"a":1}\n\n{"b":'), [{ a: 1 }])

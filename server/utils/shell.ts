@@ -29,6 +29,12 @@ export function shellEnvironment (env: NodeJS.ProcessEnv, ownDirectory: string):
   return { ...Object.fromEntries(entries), PATH: path }
 }
 
+/** Prepares text for a paste. Escape sequences could end the paste early and act as keys. */
+export function pastedText (text: string): string {
+  // eslint-disable-next-line no-control-regex
+  return text.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/g, '')
+}
+
 /** Starts a command in a directory with the user's shell. Resolves once it has started. */
 export async function runCommand (agent: string, cwd: string, command: string): Promise<void> {
   const child = spawn(process.env.SHELL || '/bin/sh', ['-c', command], {

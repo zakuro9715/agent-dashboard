@@ -25,21 +25,19 @@
 
   const container = useTemplateRef('container')
   let resizeObserver: ResizeObserver | undefined
-  /** The terminal answers queries in old output again, which would show up as typed text. */
-  let replaying = false
 
   const { state, connect, send } = useTerminalSocket(
     () => `/api/terminal?agent=${encodeURIComponent(props.sessionKey)}`,
-    ({ type, data }) => {
-      if (type === 'replay') {
-        replaying = true
-        terminal()?.write(data, () => {
-          replaying = false
-        })
-        sendSize()
-      } else {
-        terminal()?.write(data, () => send({ type: 'ack', length: data.length }))
+    message => {
+      if (message.type === 'output') {
+        terminal()?.write(message.data, () => send({ type: 'ack', length: message.data.length }))
+        return
       }
+      terminal()?.resize(message.cols, message.rows)
+      terminal()?.write(message.data, () => {
+        fit()
+        sendSize()
+      })
     },
   )
 
@@ -61,7 +59,7 @@
 
   const { terminal, fittingSize } = useXterm(container, { scrollback: 5000 }, () => {
     terminal()?.onData(data => {
-      if (!replaying) send({ type: 'input', data })
+      send({ type: 'input', data })
     })
     terminal()?.onResize(sendSize)
     fit()

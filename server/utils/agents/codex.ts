@@ -6,8 +6,9 @@ import { readlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import { hostedTerminal } from '../agentHost.ts'
 import {  readJsonl } from '../jsonl.ts'
-import { openFilesOf, terminalProcessesOf } from '../proc.ts'
+import { openFilesOf, processStartDate, terminalProcessesOf } from '../proc.ts'
 import { queryRow } from '../sqlite.ts'
 import { paneOf } from '../tmux.ts'
 import { contentText, formatInput, SendError, shellEntry, summarizeInput } from './common.ts'
@@ -102,7 +103,14 @@ interface CodexScreen {
   pid: number
   cwd: string
   title: string
+  /** Unix time in milliseconds */
+  startedAt: number
 }
+
+const CLOCK_TOLERANCE = 5000
+
+/** Ids of threads start with the time of their creation. */
+const createdAt = (id: string) => Number.parseInt(id.replaceAll('-', '').slice(0, 12), 16)
 
 /**
  * Finds the terminal that shows a thread. The threads run in a shared process, and the terminals only name theirs in
@@ -125,7 +133,8 @@ export function matchCodexScreen (
     return candidates.length === 1 && others.length === 0 ? candidates[0]!.pid : null
   }
   // A new thread has no title yet.
-  const here = screens.filter(screen => screen.cwd === thread.cwd && !threads.some(other => names(screen, other)))
+  const here = screens.filter(screen =>
+    screen.cwd === thread.cwd && createdAt(thread.id) >= screen.startedAt - CLOCK_TOLERANCE && !threads.some(other => names(screen, other)))
   const alone = threads.filter(other => other.cwd === thread.cwd && !screens.some(screen => names(screen, other))).length === 1
   return here.length === 1 && alone ? here[0]!.pid : null
 }
@@ -164,7 +173,9 @@ export const codexProvider: AgentProvider = {
     const [threads, processes] = await Promise.all([codexProvider.list(), terminalProcessesOf('codex')])
     const thread = threads.find(thread => thread.id === id)
     const screens = await Promise.all(processes.map(async process =>
-      ({ ...process, title: (await paneOf(process.pid))?.title ?? '' })))
+      ({ ...process, title: hostedTerminal(process.pid)?.title() ?? (await paneOf(process.pid))?.title ?? '',
+        startedAt: await processStartDate(process.pid),
+      })))
     return thread ? matchCodexScreen(thread, threads, screens) : null
   },
 }

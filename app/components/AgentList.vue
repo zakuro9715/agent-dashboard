@@ -20,7 +20,10 @@
   />
 
   <v-list :aria-label="t('runningAgents')" lines="two" nav>
-    <v-list-subheader>{{ t('runningAgents') }} {{ agents?.length }}</v-list-subheader>
+    <div class="d-flex align-center">
+      <v-list-subheader class="flex-1-1-0">{{ t('runningAgents') }} {{ agents?.length }}</v-list-subheader>
+      <StartAgentDialog @started="emit('started', $event)" />
+    </div>
 
     <AgentListItem
       v-for="agent in sortedAgents"
@@ -42,7 +45,7 @@
     openKeys: string[]
     selectedKey: string | null
   }>()
-  const emit = defineEmits<{ select: [key: string, newPane: boolean] }>()
+  const emit = defineEmits<{ select: [key: string, newPane: boolean], started: [key: string] }>()
 
   const { t } = useI18n({ useScope: 'local' })
 

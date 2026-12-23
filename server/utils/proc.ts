@@ -1,4 +1,5 @@
 import { readdir, readFile, readlink } from 'node:fs/promises'
+import { uptime } from 'node:os'
 
 /** Fields of /proc/<pid>/stat from the third one on, or null when the process is gone. */
 async function statFields (pid: number): Promise<string[] | null> {
@@ -14,6 +15,12 @@ async function statFields (pid: number): Promise<string[] | null> {
 /** Start time in clock ticks since boot, or null when the process is gone. */
 export async function processStartTime (pid: number): Promise<string | null> {
   return (await statFields(pid))?.[19] ?? null
+}
+
+/** Start time in Unix milliseconds, which can be some seconds off. */
+export async function processStartDate (pid: number): Promise<number> {
+  // Linux always reports 100 ticks per second here.
+  return Date.now() - uptime() * 1000 + Number(await processStartTime(pid) ?? 0) * 10
 }
 
 /** Whether the process receives the input of its terminal, rather than being suspended behind another one. */

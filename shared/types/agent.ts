@@ -52,11 +52,18 @@ export type SendFailure =
   | 'not-running'
   /** The agent is asking a question that only its terminal can answer */
   | 'waiting'
-  /** The agent does not run in a tmux pane */
+  /** The agent runs neither in a terminal of the dashboard nor in tmux */
   | 'no-terminal'
   | 'terminal-busy'
   /** The text did not show up in the terminal, so it was not submitted */
   | 'not-accepted'
+  | 'failed'
+
+export type StartFailure =
+  | 'invalid-directory'
+  | 'not-installed'
+  /** The session is open in another process, which only ends when asked to */
+  | 'running'
   | 'failed'
 
 export type SessionEntry = MessageEntry | ToolEntry

@@ -6,7 +6,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import {  readJsonl } from '../jsonl.ts'
 import { ownProcesses, processStartTime } from '../proc.ts'
-import { sendToTerminal } from '../tmux.ts'
+import { sendToTerminal } from '../sendText.ts'
 import { contentText, formatInput, SendError, shellEntry, summarizeInput } from './common.ts'
 
 const root = () => process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude')
@@ -106,7 +106,7 @@ export function claudeEntries (records: JsonRecord[]): SessionEntry[] {
 
 async function findTranscript (id: string): Promise<string | null> {
   const projects = join(root(), 'projects')
-  for (const project of await readdir(projects)) {
+  for (const project of await readdir(projects).catch(() => [])) {
     const path = join(projects, project, `${id}.jsonl`)
     if (await access(path).then(() => true, () => false)) {return path}
   }
