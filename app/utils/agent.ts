@@ -20,3 +20,9 @@ export const STATUS_STYLES: Record<AgentStatus, { color?: string, icon: string }
   idle: { color: 'success', icon: 'mdi-check-circle-outline' },
   unknown: { icon: 'mdi-help-circle-outline' },
 }
+
+/** Where the API serves an agent, from the result of `agentKey`. */
+export function agentUrl (key: string): string {
+  const separator = key.indexOf(':')
+  return `/api/agents/${encodeURIComponent(key.slice(0, separator))}/${encodeURIComponent(key.slice(separator + 1))}`
+}

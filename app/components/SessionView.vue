@@ -73,15 +73,24 @@
     >
       <v-tab prepend-icon="mdi-message-outline" size="small" :text="t('conversation')" value="conversation" />
       <v-tab prepend-icon="mdi-console" size="small" :text="t('terminal')" value="terminal" />
+      <v-tab prepend-icon="mdi-source-branch" size="small" text="Git" value="git" />
     </v-tabs>
 
-    <!-- Stays mounted once it was opened, so that switching tabs keeps its content. -->
+    <!-- These stay mounted once they were opened, so that switching tabs keeps their content. -->
     <TerminalView
       v-if="terminalOpened"
       v-show="tab === 'terminal'"
       class="flex-1-1-0"
       :session-key="sessionKey"
       :visible="tab === 'terminal'"
+    />
+
+    <GitView
+      v-if="gitOpened"
+      v-show="tab === 'git'"
+      class="flex-1-1-0"
+      :session-key="sessionKey"
+      :visible="tab === 'git'"
     />
 
     <div v-show="tab === 'conversation'" ref="scroller" class="flex-1-1-0 overflow-y-auto" @scroll.passive="onScroll">
@@ -149,12 +158,7 @@
   }>()
   const emit = defineEmits<{ close: [], open: [key: string] }>()
 
-  const { data, error, refresh } = usePolling(() => {
-    const separator = props.sessionKey.indexOf(':')
-    const kind = encodeURIComponent(props.sessionKey.slice(0, separator))
-    const id = encodeURIComponent(props.sessionKey.slice(separator + 1))
-    return $fetch<SessionResponse>(`/api/agents/${kind}/${id}`)
-  })
+  const { data, error, refresh } = usePolling(() => $fetch<SessionResponse>(agentUrl(props.sessionKey)))
 
   const ended = computed(() => (error.value as { statusCode?: number } | null)?.statusCode === 404)
 
@@ -163,10 +167,12 @@
   const otherAgents = computed(() =>
     sortByDirectory(agents.value?.agents ?? []).filter(agent => !panes.value.keys.includes(agentKey(agent))))
 
-  const tab = ref<'conversation' | 'terminal'>('conversation')
+  const tab = ref<'conversation' | 'terminal' | 'git'>('conversation')
   const terminalOpened = ref(false)
+  const gitOpened = ref(false)
   watch(tab, () => {
     if (tab.value === 'terminal') terminalOpened.value = true
+    if (tab.value === 'git') gitOpened.value = true
   })
 
   const pane = useTemplateRef('pane')

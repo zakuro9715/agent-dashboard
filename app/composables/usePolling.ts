@@ -1,5 +1,5 @@
-/** Repeats `request` while the page is visible, waiting for each response before the next. */
-export function usePolling<T> (request: () => Promise<T>, interval = 2000) {
+/** Repeats `request` while the page is visible and `enabled`, waiting for each response before the next. */
+export function usePolling<T> (request: () => Promise<T>, interval = 2000, enabled: () => boolean = () => true) {
   const data = shallowRef<T | null>(null)
   const error = shallowRef<unknown>(null)
   let generation = 0
@@ -26,7 +26,7 @@ export function usePolling<T> (request: () => Promise<T>, interval = 2000) {
   }
 
   function onVisibilityChange () {
-    if (document.hidden) {stop()}
+    if (document.hidden || !enabled()) {stop()}
     else {poll()}
   }
 
@@ -34,6 +34,7 @@ export function usePolling<T> (request: () => Promise<T>, interval = 2000) {
     document.addEventListener('visibilitychange', onVisibilityChange)
     onVisibilityChange()
   })
+  watch(enabled, onVisibilityChange)
   onBeforeUnmount(() => {
     document.removeEventListener('visibilitychange', onVisibilityChange)
     stop()
