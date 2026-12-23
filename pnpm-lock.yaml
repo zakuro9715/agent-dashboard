@@ -8,12 +8,21 @@ importers:
 
   .:
     dependencies:
+      '@lydell/node-pty':
+        specifier: 1.2.0-beta.19
+        version: 1.2.0-beta.19
       '@mdi/font':
         specifier: 7.4.47
         version: 7.4.47
       '@nuxtjs/i18n':
         specifier: ^10.2.3
         version: 10.8.0(@nuxt/schema@4.7.1)(@oxc-project/types@0.163.0)(dotenv@17.4.2)(esbuild@0.28.2)(giget@3.3.2)(jiti@2.7.0)(rolldown@1.5.1)(rollup@4.71.1)(supports-color@10.2.2)(vite@8.4.5)(vue@3.5.48(typescript@6.0.3))
+      '@xterm/addon-fit':
+        specifier: ^0.11.0
+        version: 0.11.0
+      '@xterm/xterm':
+        specifier: ^6.0.0
+        version: 6.0.0
       markdown-it:
         specifier: ^15.2.0
         version: 15.2.0
@@ -956,6 +965,39 @@ packages:
     resolution: {integrity: sha512-2BRXjS2uWLLmlPnlw9kvtCYJFSmnYqBhUyqf6dx7MheKhedGoz80rf4s0XTdGDVue2MLwnFqpcamcEnHi1HLeQ==}
     peerDependencies:
       zod: ^4.0.0
+
+  '@lydell/node-pty-darwin-arm64@1.2.0-beta.19':
+    resolution: {integrity: sha512-EZd2PIxyYyweMQvku/Q0FR2HJ704MSET/fmIjmNmlSJL79Fpw9ZuL1HZfTK+EKKxj4hHuPp1XrESRUZz5aO5aw==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@lydell/node-pty-darwin-x64@1.2.0-beta.19':
+    resolution: {integrity: sha512-8ZLQfpZrLHWjER80OJRV4WYgoO5q/uCGnO7X8q2flcx3bGJ+3U30MjVsTwLB7xltlQ9J/q5m7qah0vDvvONOtg==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@lydell/node-pty-linux-arm64@1.2.0-beta.19':
+    resolution: {integrity: sha512-tT0r1Po/VgbZk2wHyBX5dTJZ+LNa6lkCKBPUYVU9FTU0o7JVL6RCxkAqA6EW+m7w9gTwrZWkwSCjWxPnb9NGkw==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@lydell/node-pty-linux-x64@1.2.0-beta.19':
+    resolution: {integrity: sha512-b7S42RQA6Sh4TMu4gS7xqKngi0UyjV+MIyPKDOCEKGe7eaC7yeP+6pDM2mhg9pS7tp6KOkcl3849cQjZbR+60A==}
+    cpu: [x64]
+    os: [linux]
+
+  '@lydell/node-pty-win32-arm64@1.2.0-beta.19':
+    resolution: {integrity: sha512-waEKwusRNjDhNaC4nEYcAjnCpcV/Z8rsXt1XHpLRUnMd5qdzhjiQTvFrBqy5oEpGjYFpILznfh0ktqQmNxf8xQ==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@lydell/node-pty-win32-x64@1.2.0-beta.19':
+    resolution: {integrity: sha512-Uwmuo/roPYPa5iSxuW4nQZlSgGYjF+td6oOOgtQvv29VU3BLyT7FiBfflirNbEVAoasy+kdpNkoe4rUbnbPX7Q==}
+    cpu: [x64]
+    os: [win32]
+
+  '@lydell/node-pty@1.2.0-beta.19':
+    resolution: {integrity: sha512-/L5do6rkKDreqfWshbcVrb4U49hiGcl2NKe4wMn/XfukEqC209qLIcSdNdD76dZp3d++aHemO49TDIfBgUXsTQ==}
 
   '@mapbox/node-pre-gyp@2.0.3':
     resolution: {integrity: sha512-uwPAhccfFJlsfCxMYTwOdVfOz3xqyj8xYL3zJj8f0pb30tLohnnFPhLuqp4/qoEz8sNxe4SESZedcBojRefIzg==}
@@ -2685,6 +2727,12 @@ packages:
         optional: true
       vue-i18n:
         optional: true
+
+  '@xterm/addon-fit@0.11.0':
+    resolution: {integrity: sha512-jYcgT6xtVYhnhgxh3QgYDnnNMYTcf8ElbxxFzX0IZo+vabQqSPAjC3c1wJrKB5E19VwQei89QCiZZP86DCPF7g==}
+
+  '@xterm/xterm@6.0.0':
+    resolution: {integrity: sha512-TQwDdQGtwwDt+2cgKDLn0IRaSxYu1tSUjgKarSDkUM0ZNiSRXFpjxEsvc/Zgc5kq5omJ+V0a8/kIM2WD3sMOYg==}
 
   abbrev@3.0.1:
     resolution: {integrity: sha512-AO2ac6pjRB3SJmGJo+v5/aK6Omggp6fsLrs6wN9bd35ulu4cCwaAU9+7ZhXjeqHVkaHThLuzH0nZr0YpCDhygg==}
@@ -6412,6 +6460,33 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
+  '@lydell/node-pty-darwin-arm64@1.2.0-beta.19':
+    optional: true
+
+  '@lydell/node-pty-darwin-x64@1.2.0-beta.19':
+    optional: true
+
+  '@lydell/node-pty-linux-arm64@1.2.0-beta.19':
+    optional: true
+
+  '@lydell/node-pty-linux-x64@1.2.0-beta.19':
+    optional: true
+
+  '@lydell/node-pty-win32-arm64@1.2.0-beta.19':
+    optional: true
+
+  '@lydell/node-pty-win32-x64@1.2.0-beta.19':
+    optional: true
+
+  '@lydell/node-pty@1.2.0-beta.19':
+    optionalDependencies:
+      '@lydell/node-pty-darwin-arm64': 1.2.0-beta.19
+      '@lydell/node-pty-darwin-x64': 1.2.0-beta.19
+      '@lydell/node-pty-linux-arm64': 1.2.0-beta.19
+      '@lydell/node-pty-linux-x64': 1.2.0-beta.19
+      '@lydell/node-pty-win32-arm64': 1.2.0-beta.19
+      '@lydell/node-pty-win32-x64': 1.2.0-beta.19
+
   '@mapbox/node-pre-gyp@2.0.3(supports-color@10.2.2)':
     dependencies:
       consola: 3.4.2
@@ -8411,6 +8486,10 @@ snapshots:
     optionalDependencies:
       '@vue/devtools-api': 8.2.1
       vue-i18n: 11.5.3(vue@3.5.48(typescript@6.0.3))
+
+  '@xterm/addon-fit@0.11.0': {}
+
+  '@xterm/xterm@6.0.0': {}
 
   abbrev@3.0.1: {}
 

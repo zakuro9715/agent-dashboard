@@ -6,7 +6,6 @@ import { readlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import { callCodexServer } from '../codexServer.ts'
 import {  readJsonl } from '../jsonl.ts'
 import { openFilesOf } from '../proc.ts'
 import { queryRow } from '../sqlite.ts'
@@ -127,9 +126,5 @@ export const codexProvider: AgentProvider = {
     // The executable of that process is used to match its version.
     const codex = await readlink(`/proc/${rollout.pid}/exe`)
     await execFileAsync(codex, ['queue', `--thread=${id}`, `--message=${text}`], { timeout: 15_000 })
-  },
-  async runShell (id, command) {
-    if (!(await openRollouts()).has(id)) {throw new SendError('not-running')}
-    await callCodexServer(codexServerSocket(), 'thread/shellCommand', { threadId: id, command })
   },
 }

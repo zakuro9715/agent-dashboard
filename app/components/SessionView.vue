@@ -64,7 +64,27 @@
       </template>
     </v-list-item>
 
-    <div ref="scroller" class="flex-1-1-0 overflow-y-auto" @scroll.passive="onScroll">
+    <v-tabs
+      v-model="tab"
+      border="b"
+      class="flex-0-0"
+      color="primary"
+      density="compact"
+    >
+      <v-tab prepend-icon="mdi-message-outline" size="small" :text="t('conversation')" value="conversation" />
+      <v-tab prepend-icon="mdi-console" size="small" :text="t('terminal')" value="terminal" />
+    </v-tabs>
+
+    <!-- Stays mounted once it was opened, so that switching tabs keeps its content. -->
+    <TerminalView
+      v-if="terminalOpened"
+      v-show="tab === 'terminal'"
+      class="flex-1-1-0"
+      :session-key="sessionKey"
+      :visible="tab === 'terminal'"
+    />
+
+    <div v-show="tab === 'conversation'" ref="scroller" class="flex-1-1-0 overflow-y-auto" @scroll.passive="onScroll">
       <v-progress-linear v-if="!data && !error" indeterminate />
 
       <v-container fluid>
@@ -112,7 +132,7 @@
       </v-container>
     </div>
 
-    <SessionInput v-if="data && !ended" :agent="data.agent" @sent="followBottom" />
+    <SessionInput v-if="data && !ended" v-show="tab === 'conversation'" :agent="data.agent" @sent="onSent" />
   </v-sheet>
 </template>
 
@@ -129,7 +149,7 @@
   }>()
   const emit = defineEmits<{ close: [], open: [key: string] }>()
 
-  const { data, error } = usePolling(() => {
+  const { data, error, refresh } = usePolling(() => {
     const separator = props.sessionKey.indexOf(':')
     const kind = encodeURIComponent(props.sessionKey.slice(0, separator))
     const id = encodeURIComponent(props.sessionKey.slice(separator + 1))
@@ -142,6 +162,12 @@
   const { data: agents } = useAgents()
   const otherAgents = computed(() =>
     sortByDirectory(agents.value?.agents ?? []).filter(agent => !panes.value.keys.includes(agentKey(agent))))
+
+  const tab = ref<'conversation' | 'terminal'>('conversation')
+  const terminalOpened = ref(false)
+  watch(tab, () => {
+    if (tab.value === 'terminal') terminalOpened.value = true
+  })
 
   const pane = useTemplateRef('pane')
 
@@ -158,8 +184,8 @@
   let lastScrollTop = 0
 
   function onScroll () {
-    // The last scroll event can arrive after the pane was closed.
-    if (!scroller.value) return
+    // The last scroll event can arrive after the pane was closed or hidden.
+    if (!scroller.value?.clientHeight) return
     const { scrollHeight, scrollTop, clientHeight } = scroller.value
     // Content can also grow below the visible part, so only scrolling up stops following.
     if (scrollHeight - scrollTop - clientHeight < 40) atBottom = true
@@ -174,6 +200,11 @@
   function followBottom () {
     atBottom = true
     keepBottom()
+  }
+
+  function onSent () {
+    followBottom()
+    refresh()
   }
 
   watch(data, keepBottom, { flush: 'post' })
@@ -195,6 +226,8 @@ ja:
   ended: このエージェントは終了しました
   omitted: '以前の {count} 件は省略されています'
   noMessages: まだ会話はありません
+  conversation: 会話
+  terminal: ターミナル
   addPane: ペインを追加
   addPaneHint: 新しいペインで開く（一覧を Ctrl+クリックでも可）
   closePane: ペインを閉じる
@@ -206,6 +239,8 @@ en:
   ended: This agent has ended
   omitted: '{count} earlier entries are not shown'
   noMessages: No messages yet
+  conversation: Conversation
+  terminal: Terminal
   addPane: Add pane
   addPaneHint: Open in a new pane (or Ctrl+click in a list)
   closePane: Close pane

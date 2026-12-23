@@ -10,7 +10,7 @@ import { limitEntry, sendableText, sendToAgent } from '../server/utils/agents/in
 import { parseJsonl } from '../server/utils/jsonl.ts'
 import { isLocalRequest } from '../server/utils/localRequest.ts'
 import { findRepository, worktreeRepository } from '../server/utils/repository.ts'
-import { countEcho, countShellEcho, hasShellPrompt } from '../server/utils/tmux.ts'
+import { countEcho } from '../server/utils/tmux.ts'
 
 test('parseJsonl skips an incomplete last line', () => {
   assert.deepEqual(parseJsonl('{"a":1}\n\n{"b":'), [{ a: 1 }])
@@ -165,20 +165,6 @@ test('codex: shows only the shell commands of the user', () => {
   assert.equal(entries[0].input, 'false')
 })
 
-test('countShellEcho needs a shell prompt', () => {
-  assert.equal(countShellEcho('───\n! ls -la\n  second\n───', 'ls -la\nsecond'), 1)
-  assert.equal(countShellEcho('! [Pasted text #1 +9 lines]', 'ls'), 1)
-  assert.equal(countShellEcho('> my draft!ls -la', 'ls -la'), 0)
-  assert.equal(countShellEcho('> !ls -la', 'ls -la'), 0)
-})
-
 test('sendToAgent refuses an empty shell command', async () => {
   await assert.rejects(sendToAgent('claude', 'none', ' ! '), { reason: 'invalid-text' })
-})
-
-test('hasShellPrompt checks the input at the bottom', () => {
-  assert.equal(hasShellPrompt('❯ hello\n───\n!\n───\n  ! for shell mode'), true)
-  assert.equal(hasShellPrompt('───\n! Try "create a file"\n───'), true)
-  assert.equal(hasShellPrompt('! ls\n  ⎿  a\n───\n❯ my draft!\n───'), false)
-  assert.equal(hasShellPrompt('Do you want to proceed?\n  1. Yes'), false)
 })

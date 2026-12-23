@@ -167,7 +167,4 @@ export const claudeProvider: AgentProvider = {
   async send (id, text) {
     await sendToTerminal(await processOf(id), text)
   },
-  async runShell (id, command) {
-    await sendToTerminal(await processOf(id), command, { shell: true })
-  },
 }

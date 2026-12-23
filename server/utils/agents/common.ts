@@ -6,8 +6,6 @@ export interface AgentProvider {
   read: (id: string) => Promise<SessionEntry[]>
   /** Submits text as if the user typed it. Throws a SendError when it was not submitted. */
   send: (id: string, text: string) => Promise<void>
-  /** Runs a shell command in the session, outside of the agent's sandbox and permissions. */
-  runShell: (id: string, command: string) => Promise<void>
 }
 
 export class SendError extends Error {

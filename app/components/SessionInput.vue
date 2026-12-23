@@ -7,8 +7,7 @@
       :class="{ 'text-mono': shell }"
       :color="shell ? 'warning' : undefined"
       density="compact"
-      :disabled="waiting"
-      :error-messages="failure && !waiting ? t(`failure.${failure}`) : undefined"
+      :error-messages="failure && !blocked ? t(`failure.${failure}`) : undefined"
       :hint="hint"
       :label="shell ? t('shellLabel') : t('label')"
       max-rows="8"
@@ -25,7 +24,7 @@
           :aria-label="t('toggleShell')"
           :aria-pressed="shell"
           :color="shell ? 'warning' : undefined"
-          :disabled="waiting || sending"
+          :disabled="sending"
           icon="mdi-console"
           size="small"
           :title="t('toggleShell')"
@@ -38,7 +37,7 @@
         <v-btn
           :aria-label="shell ? t('run') : t('send')"
           :color="shell ? 'warning' : 'primary'"
-          :disabled="waiting || !hasContent"
+          :disabled="blocked || !hasContent"
           icon="mdi-send"
           :loading="sending"
           size="small"
@@ -57,10 +56,10 @@
   const text = ref('')
   const sending = ref(false)
   const failure = ref<SendFailure | null>(null)
-  const waiting = computed(() => props.agent.status === 'waiting')
-
   // As in the agents' own inputs, a leading `!` marks a shell command.
   const shell = computed(() => text.value.trimStart().startsWith('!'))
+  /** Only the terminal can answer an agent's question, but shell commands do not involve the agent. */
+  const blocked = computed(() => !shell.value && props.agent.status === 'waiting')
   const hasContent = computed(() => text.value.trim().replace(/^!/, '').trim() !== '')
   const input = useTemplateRef('input')
 
@@ -71,18 +70,14 @@
   }
 
   const hint = computed(() => {
-    if (waiting.value) {
+    if (blocked.value) {
       return t('failure.waiting')
     }
-    if (!shell.value) {
-      return t('hint')
-    }
-    // agy does not log these commands, so the session cannot show them.
-    return props.agent.kind === 'agy' ? `${t('shellHint')} ${t('shellTerminalOnly')}` : t('shellHint')
+    return shell.value ? t('shellHint', { directory: props.agent.cwd }) : t('hint')
   })
 
   async function send () {
-    if (sending.value || waiting.value || !hasContent.value) {
+    if (sending.value || blocked.value || !hasContent.value) {
       return
     }
     sending.value = true
@@ -108,8 +103,7 @@ ja:
   label: メッセージまたはコマンド
   hint: Ctrl+Enter で送信。先頭に ! を付けるとシェルコマンド
   shellLabel: シェルコマンド
-  shellHint: Ctrl+Enter で実行（権限確認・サンドボックスなし）。
-  shellTerminalOnly: 結果はターミナルにだけ表示
+  shellHint: 'Ctrl+Enter で実行。エージェントには伝わりません: {directory}'
   toggleShell: シェルコマンドの切り替え
   send: 送信
   run: 実行
@@ -125,8 +119,7 @@ en:
   label: Message or command
   hint: Ctrl+Enter to send. Start with ! for a shell command
   shellLabel: Shell command
-  shellHint: Ctrl+Enter to run, without the agent's permission prompts or sandbox.
-  shellTerminalOnly: The result only shows up in the terminal.
+  shellHint: 'Ctrl+Enter to run. The agent does not see it: {directory}'
   toggleShell: Toggle shell command
   send: Send
   run: Run

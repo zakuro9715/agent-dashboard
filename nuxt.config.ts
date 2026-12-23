@@ -1,3 +1,11 @@
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
+
+// The package picks its native part for this platform at run time, so the build cannot find it by itself.
+const platform = `${process.platform}-${process.arch}`
+const ptyEntry = createRequire(createRequire(import.meta.url).resolve('@lydell/node-pty')).resolve(`@lydell/node-pty-${platform}`)
+const ptyBinary = join(dirname(ptyEntry), `../prebuilds/${platform}/pty.node`)
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   compatibilityDate: '2025-12-21',
@@ -16,6 +24,12 @@ export default defineNuxtConfig({
         { rel: 'stylesheet', href: '/layers.css', tagPriority: -100 },
       ],
     },
+  },
+
+  nitro: {
+    // For the terminals
+    experimental: { websocket: true },
+    externals: { traceInclude: [ptyEntry, ptyBinary] },
   },
 
   postcss: {

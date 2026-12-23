@@ -1,5 +1,6 @@
-import type { AgentListResponse, AgentStatus, SessionEntry, SessionResponse } from '../../../shared/types/agent.ts'
+import type { AgentListResponse, AgentStatus, AgentSummary, SessionEntry, SessionResponse } from '../../../shared/types/agent.ts'
 import { findRepository } from '../repository.ts'
+import { commandEntries, mergeCommands, runCommand } from '../shell.ts'
 import { agyProvider } from './agy.ts'
 import { claudeProvider } from './claude.ts'
 import { codexProvider } from './codex.ts'
@@ -42,12 +43,17 @@ export function limitEntry (entry: SessionEntry): SessionEntry {
   }
 }
 
+export async function findAgent (kind: string, id: string): Promise<AgentSummary | undefined> {
+  const provider = providers.find(provider => provider.kind === kind)
+  return (await provider?.list())?.find(agent => agent.id === id)
+}
+
 /** Returns null unless the agent is running, so ids from requests never reach the file system. */
 export async function readAgentSession (kind: string, id: string): Promise<SessionResponse | null> {
   const provider = providers.find(provider => provider.kind === kind)
   const agent = (await provider?.list())?.find(agent => agent.id === id)
   if (!provider || !agent) {return null}
-  const entries = await provider.read(agent.id)
+  const entries = mergeCommands(await provider.read(agent.id), commandEntries(`${kind}:${id}`))
   return {
     agent,
     entries: entries.slice(-MAX_ENTRIES).map(entry => limitEntry(entry)),
@@ -65,16 +71,19 @@ export function sendableText (text: unknown): string {
   return value
 }
 
-/** Sends a message, or runs a shell command when the text starts with `!` as in the agents' own inputs. */
+/**
+ * Sends a message. Text that starts with `!` runs as a shell command in the agent's directory instead. The agent
+ * does not take part in that, so it also works while the agent is busy or waiting.
+ */
 export async function sendToAgent (kind: string, id: string, text: unknown): Promise<void> {
   const value = sendableText(text)
   const command = value.startsWith('!') ? sendableText(value.slice(1)) : null
   const provider = providers.find(provider => provider.kind === kind)
   const agent = (await provider?.list())?.find(agent => agent.id === id)
   if (!provider || !agent) {throw new SendError('not-running')}
-  if (agent.status === 'waiting') {throw new SendError('waiting')}
+  if (command === null && agent.status === 'waiting') {throw new SendError('waiting')}
   try {
-    await (command === null ? provider.send(agent.id, value) : provider.runShell(agent.id, command))
+    await (command === null ? provider.send(agent.id, value) : runCommand(`${kind}:${id}`, agent.cwd, command))
   } catch (error) {
     if (error instanceof SendError) {throw error}
     console.error(`Failed to send to a ${kind} agent`, error)

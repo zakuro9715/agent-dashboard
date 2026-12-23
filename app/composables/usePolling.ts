@@ -39,5 +39,5 @@ export function usePolling<T> (request: () => Promise<T>, interval = 2000) {
     stop()
   })
 
-  return { data, error }
+  return { data, error, refresh: poll }
 }
