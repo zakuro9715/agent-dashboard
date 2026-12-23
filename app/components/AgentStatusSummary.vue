@@ -1,5 +1,5 @@
 <template>
-  <div :aria-label="t('summary')" class="summary" role="group">
+  <div :aria-label="t('summary')" class="d-flex ga-2" role="group">
     <AgentStatusChip v-for="{ status, count } in counts" :key="status" :count="count" :status="status" />
   </div>
 </template>
@@ -15,13 +15,6 @@
 
   const { t } = useI18n({ useScope: 'local' })
 </script>
-
-<style scoped>
-.summary {
-  display: flex;
-  gap: 6px;
-}
-</style>
 
 <i18n lang="yaml">
 ja:

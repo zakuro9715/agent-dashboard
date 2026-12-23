@@ -1,10 +1,10 @@
 <template>
-  <v-footer>
+  <v-footer border="t" class="flex-0-0">
     <v-textarea
       ref="input"
       v-model="text"
       auto-grow
-      :class="{ shell }"
+      :class="{ 'text-mono': shell }"
       :color="shell ? 'warning' : undefined"
       density="compact"
       :disabled="waiting"
@@ -102,12 +102,6 @@
 
   const { t } = useI18n({ useScope: 'local' })
 </script>
-
-<style scoped>
-.shell :deep(textarea) {
-  font-family: 'Roboto Mono', monospace;
-}
-</style>
 
 <i18n lang="yaml">
 ja:

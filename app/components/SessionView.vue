@@ -1,60 +1,70 @@
 <template>
-  <section ref="pane" :aria-label="data?.agent.title" class="pane" :class="{ active }">
-    <header>
-      <v-list-item density="compact" :title="data?.agent.title">
-        <v-list-item-subtitle class="path" :title="data?.agent.cwd">
-          <bdi dir="ltr">{{ data?.agent.cwd }}</bdi>
-        </v-list-item-subtitle>
+  <v-sheet
+    ref="pane"
+    :aria-label="data?.agent.title"
+    border="e"
+    class="d-flex flex-column"
+    color="background"
+    tag="section"
+  >
+    <v-list-item
+      :active="active"
+      border="b"
+      class="flex-0-0 bg-surface"
+      color="primary"
+      density="compact"
+      :title="data?.agent.title"
+    >
+      <AgentPath :path="data?.agent.cwd ?? ''" />
 
-        <template #append>
-          <AgentStatusChip v-if="data && !ended" :status="data.agent.status" />
+      <template #append>
+        <AgentStatusChip v-if="data && !ended" :status="data.agent.status" />
 
-          <v-menu v-if="splittable" location="bottom end">
-            <template #activator="{ props: activator }">
-              <v-btn
-                v-bind="activator"
-                :aria-label="t('addPane')"
-                :disabled="panes.keys.length >= MAX_PANES || otherAgents.length === 0"
-                icon="mdi-view-split-vertical"
-                size="small"
-                :title="t('addPane')"
-                variant="text"
-              />
-            </template>
+        <v-menu v-if="splittable" location="bottom end">
+          <template #activator="{ props: activator }">
+            <v-btn
+              v-bind="activator"
+              :aria-label="t('addPane')"
+              :disabled="panes.keys.length >= MAX_PANES || otherAgents.length === 0"
+              icon="mdi-view-split-vertical"
+              size="small"
+              :title="t('addPane')"
+              variant="text"
+            />
+          </template>
 
-            <v-list density="compact" max-width="360">
-              <v-list-subheader>{{ t('addPaneHint') }}</v-list-subheader>
+          <v-list density="compact" max-width="360">
+            <v-list-subheader>{{ t('addPaneHint') }}</v-list-subheader>
 
-              <v-list-item
-                v-for="agent in otherAgents"
-                :key="agentKey(agent)"
-                :subtitle="agent.cwd"
-                :title="agent.title"
-                @click="emit('open', agentKey(agent))"
-              >
-                <template #prepend>
-                  <v-icon :icon="AGENT_KINDS[agent.kind].icon" size="16" />
-                </template>
-              </v-list-item>
-            </v-list>
-          </v-menu>
+            <v-list-item
+              v-for="agent in otherAgents"
+              :key="agentKey(agent)"
+              :subtitle="agent.cwd"
+              :title="agent.title"
+              @click="emit('open', agentKey(agent))"
+            >
+              <template #prepend>
+                <v-icon :icon="AGENT_KINDS[agent.kind].icon" size="16" />
+              </template>
+            </v-list-item>
+          </v-list>
+        </v-menu>
 
-          <v-btn
-            v-if="closable"
-            :aria-label="t('closePane')"
-            icon="mdi-close"
-            size="small"
-            :title="t('closePane')"
-            variant="text"
-            @click="emit('close')"
-            @focusin.stop
-            @pointerdown.stop
-          />
-        </template>
-      </v-list-item>
-    </header>
+        <v-btn
+          v-if="closable"
+          :aria-label="t('closePane')"
+          icon="mdi-close"
+          size="small"
+          :title="t('closePane')"
+          variant="text"
+          @click="emit('close')"
+          @focusin.stop
+          @pointerdown.stop
+        />
+      </template>
+    </v-list-item>
 
-    <div ref="scroller" class="scroller" @scroll.passive="onScroll">
+    <div ref="scroller" class="flex-1-1-0 overflow-y-auto" @scroll.passive="onScroll">
       <v-progress-linear v-if="!data && !error" indeterminate />
 
       <v-container fluid>
@@ -75,11 +85,13 @@
             <v-col v-else :cols="entry.role === 'user' || wide ? 10 : 12" :offset="entry.role === 'user' ? 2 : 0">
               <v-card
                 :aria-label="t(`role.${entry.role}`)"
+                :class="{ 'ms-auto': entry.role === 'user' }"
                 :color="entry.role === 'user' ? 'primary' : 'secondary'"
+                max-width="900"
                 role="article"
                 variant="tonal"
               >
-                <v-card-text v-if="entry.role === 'user'" class="message">{{ entry.text }}</v-card-text>
+                <v-card-text v-if="entry.role === 'user'" class="text-pre-wrap text-break">{{ entry.text }}</v-card-text>
 
                 <v-card-text v-else>
                   <MarkdownText :text="entry.text" />
@@ -100,8 +112,8 @@
       </v-container>
     </div>
 
-    <SessionInput v-if="data && !ended" :agent="data.agent" class="input" @sent="followBottom" />
-  </section>
+    <SessionInput v-if="data && !ended" :agent="data.agent" @sent="followBottom" />
+  </v-sheet>
 </template>
 
 <script setup lang="ts">
@@ -135,7 +147,7 @@
 
   // Many panes do not fit at once. A pane under the pointer stays put, as moving it would break the click.
   function showActive () {
-    if (props.active && !pane.value?.matches(':hover')) pane.value?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    if (props.active && !pane.value?.$el.matches(':hover')) pane.value?.$el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
 
   onMounted(showActive)
@@ -176,49 +188,6 @@
 
   const { t } = useI18n({ useScope: 'local' })
 </script>
-
-<style scoped>
-.pane {
-  background: rgb(var(--v-theme-background));
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-header {
-  background: rgb(var(--v-theme-surface));
-  border-block-end: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
-}
-
-.active > header {
-  box-shadow: inset 0 2px rgb(var(--v-theme-primary));
-}
-
-/* One line that keeps the end of the path, as in the agent list. */
-.path {
-  direction: rtl;
-  display: block;
-  text-align: left;
-  white-space: nowrap;
-}
-
-.scroller {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.input {
-  border-block-start: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
-  flex: none;
-}
-
-/* Keeps the line breaks of what the user typed. Vuetify has no prop for this. */
-.message {
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-</style>
 
 <i18n lang="yaml">
 ja:

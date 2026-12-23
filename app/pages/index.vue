@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="fill-height">
     <v-navigation-drawer v-model="listOpen" location="left">
       <AgentList
         :agents="data?.agents ?? null"
@@ -11,12 +11,14 @@
       />
     </v-navigation-drawer>
 
-    <div v-if="visibleKeys.length > 0" class="panes">
+    <div v-if="visibleKeys.length > 0" class="d-flex fill-height overflow-x-auto">
       <SessionView
         v-for="key in visibleKeys"
         :key="key"
         :active="visibleKeys.length > 1 && key === selectedKey"
+        class="flex-1-0-0"
         :closable="visibleKeys.length > 1"
+        :min-width="visibleKeys.length > 1 ? 400 : 0"
         :session-key="key"
         :splittable="!mobile"
         :wide="visibleKeys.length === 1 && !mobile"
@@ -58,22 +60,6 @@
 
   const { t } = useI18n({ useScope: 'local' })
 </script>
-
-<style scoped>
-/* Fills the space between the bars. The gaps show the background as lines between the panes. */
-.panes {
-  background: rgba(var(--v-border-color), var(--v-border-opacity));
-  display: flex;
-  gap: 1px;
-  height: calc(100dvh - var(--v-layout-top, 0px) - var(--v-layout-bottom, 0px));
-  overflow-x: auto;
-}
-
-/* Many panes scroll sideways instead of getting too narrow. */
-.panes > * {
-  flex: 1 0 min(400px, 100%);
-}
-</style>
 
 <i18n lang="yaml">
 ja:

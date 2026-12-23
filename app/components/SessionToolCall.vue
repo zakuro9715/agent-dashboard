@@ -18,11 +18,19 @@
 
       <v-expansion-panel-text>
         <v-list-subheader>{{ t('input') }}</v-list-subheader>
-        <v-code class="code" tag="pre">{{ tool.input }}</v-code>
+
+        <v-sheet class="overflow-auto" max-height="400">
+          <v-code class="text-pre-wrap text-break" tag="pre">{{ tool.input }}</v-code>
+        </v-sheet>
+
         <v-list-subheader v-if="tool.inputTruncated">{{ t('truncated') }}</v-list-subheader>
 
         <v-list-subheader>{{ t('output') }}</v-list-subheader>
-        <v-code class="code" tag="pre">{{ output }}</v-code>
+
+        <v-sheet class="overflow-auto" max-height="400">
+          <v-code class="text-pre-wrap text-break" tag="pre">{{ output }}</v-code>
+        </v-sheet>
+
         <v-list-subheader v-if="tool.outputTruncated">{{ t('truncated') }}</v-list-subheader>
       </v-expansion-panel-text>
     </v-expansion-panel>
@@ -36,16 +44,6 @@
   const output = computed(() =>
     props.tool.output === undefined ? t('noResult') : props.tool.output || t('emptyOutput'))
 </script>
-
-<style scoped>
-/* Wraps long lines and limits the height. Vuetify has no props for these. */
-.code {
-  max-height: 24rem;
-  overflow: auto;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-</style>
 
 <i18n lang="yaml">
 ja:

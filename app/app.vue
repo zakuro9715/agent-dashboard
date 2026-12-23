@@ -27,7 +27,7 @@
       @toggle-all="toggleAll"
     />
 
-    <v-main>
+    <v-main scrollable>
       <nuxt-page />
     </v-main>
   </v-app>
