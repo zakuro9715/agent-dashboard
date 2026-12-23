@@ -15,8 +15,7 @@
       :readonly="sending"
       rows="1"
       variant="outlined"
-      @keydown.ctrl.enter.prevent="send"
-      @keydown.meta.enter.prevent="send"
+      @keydown.enter="pressEnter"
       @update:model-value="failure = null"
     >
       <template #prepend>
@@ -69,6 +68,21 @@
     input.value?.focus()
   }
 
+  function pressEnter (event: KeyboardEvent) {
+    // This Enter confirms the text of an input method. Safari only tells by the key code.
+    // eslint-disable-next-line unicorn/prefer-keyboard-event-key
+    if (event.isComposing || event.keyCode === 229) return
+    // Browsers insert the line break for Shift themselves.
+    if (event.shiftKey) return
+    event.preventDefault()
+    if (event.ctrlKey || event.metaKey) {
+      // Unlike changing the value, this keeps the cursor and undo. There is no replacement for it.
+      document.execCommand('insertText', false, '\n')
+    } else if (!event.repeat) {
+      send()
+    }
+  }
+
   const hint = computed(() => {
     if (blocked.value) {
       return t('failure.waiting')
@@ -101,9 +115,9 @@
 <i18n lang="yaml">
 ja:
   label: メッセージまたはコマンド
-  hint: Ctrl+Enter で送信。先頭に ! を付けるとシェルコマンド
+  hint: Enter で送信、Ctrl+Enter で改行。
   shellLabel: シェルコマンド
-  shellHint: 'Ctrl+Enter で実行。エージェントには伝わりません: {directory}'
+  shellHint: 'Enter で実行、Ctrl+Enter で改行。{directory}'
   toggleShell: シェルコマンドの切り替え
   send: 送信
   run: 実行
@@ -117,9 +131,9 @@ ja:
     failed: 送信できませんでした
 en:
   label: Message or command
-  hint: Ctrl+Enter to send. Start with ! for a shell command
+  hint: Enter to send, Ctrl+Enter for a new line.
   shellLabel: Shell command
-  shellHint: 'Ctrl+Enter to run. The agent does not see it: {directory}'
+  shellHint: 'Enter to run, Ctrl+Enter for a new line. {directory}'
   toggleShell: Toggle shell command
   send: Send
   run: Run
