@@ -26,8 +26,9 @@
       v-for="agent in sortedAgents"
       :key="agentKey(agent)"
       :active="agentKey(agent) === selectedKey"
+      :class="{ open: openKeys.includes(agentKey(agent)) }"
       :title="agent.title"
-      @click="emit('select', agentKey(agent))"
+      @click="emit('select', agentKey(agent), $event.ctrlKey || $event.metaKey)"
     >
       <v-list-item-subtitle class="path" :title="agent.cwd">
         <bdi dir="ltr">{{ agent.cwd }}</bdi>
@@ -52,9 +53,11 @@
     agents: AgentSummary[] | null
     failed: boolean
     failedKinds: AgentKind[]
+    /** Agents that are shown when there are several panes */
+    openKeys: string[]
     selectedKey: string | null
   }>()
-  const emit = defineEmits<{ select: [key: string] }>()
+  const emit = defineEmits<{ select: [key: string, newPane: boolean] }>()
 
   const { t, locale } = useI18n({ useScope: 'local' })
 
@@ -70,6 +73,10 @@
 </script>
 
 <style scoped>
+.open {
+  box-shadow: inset 3px 0 rgb(var(--v-theme-primary));
+}
+
 /* One line that keeps the end of the path: right-to-left overflow puts the ellipsis at the start. */
 .path {
   direction: rtl;

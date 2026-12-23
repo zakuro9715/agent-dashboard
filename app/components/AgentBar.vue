@@ -17,10 +17,11 @@
             :key="agentKey(agent)"
             :active="agentKey(agent) === selectedKey"
             :aria-current="agentKey(agent) === selectedKey"
+            :class="{ open: openKeys.includes(agentKey(agent)) }"
             size="small"
             :title="`${agent.title}\n${agent.cwd}`"
             variant="text"
-            @click="emit('select', agentKey(agent))"
+            @click="emit('select', agentKey(agent), $event.ctrlKey || $event.metaKey)"
           >
             <v-icon :icon="AGENT_KINDS[agent.kind].icon" start />
             <span class="title">{{ agent.title }}</span>
@@ -38,9 +39,11 @@
 <script setup lang="ts">
   const props = defineProps<{
     agents: ListedAgent[]
+    /** Agents that are shown when there are several panes */
+    openKeys: string[]
     selectedKey: string | null
   }>()
-  const emit = defineEmits<{ select: [key: string] }>()
+  const emit = defineEmits<{ select: [key: string, newPane: boolean] }>()
 
   const groups = computed(() =>
     [...Map.groupBy(sortByDirectory(props.agents), agent => agent.repository)]
@@ -96,6 +99,10 @@
 
 .v-btn {
   padding-inline: 8px;
+}
+
+.open {
+  box-shadow: inset 0 2px rgb(var(--v-theme-primary));
 }
 
 .title {

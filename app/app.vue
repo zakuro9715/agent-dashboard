@@ -17,10 +17,11 @@
       </template>
     </v-app-bar>
 
-    <!-- Before the page, so that it spans the window below the list and the session. -->
+    <!-- Before the page, so that it spans the window below the list and the sessions. -->
     <AgentBar
       v-if="data?.agents.length"
       :agents="data.agents"
+      :open-keys="openKeys"
       :selected-key="selectedKey"
       @select="select"
     />
@@ -34,7 +35,7 @@
 <script setup lang="ts">
   const listOpen = useAgentListOpen()
   const { data } = provideAgents()
-  const { selectedKey, select } = useSelectedAgent()
+  const { selectedKey, openKeys, select } = usePanes()
 
   const { t } = useI18n({ useScope: 'local' })
 </script>

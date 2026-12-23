@@ -1,5 +1,5 @@
 <template>
-  <v-footer app border="t">
+  <v-footer>
     <v-textarea
       ref="input"
       v-model="text"
