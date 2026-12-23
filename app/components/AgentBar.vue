@@ -21,7 +21,19 @@
           <v-icon v-if="!mobile && members.length > 1" icon="mdi-view-split-vertical" size="12" />
         </button>
 
-        <div class="sessions">
+        <v-list v-if="expanded" class="sessions details" lines="two" nav>
+          <AgentListItem
+            v-for="agent in members"
+            :key="agentKey(agent)"
+            :active="agentKey(agent) === selectedKey"
+            :agent="agent"
+            :aria-current="agentKey(agent) === selectedKey"
+            :open="openKeys.includes(agentKey(agent))"
+            @click="emit('select', agentKey(agent), $event.ctrlKey || $event.metaKey)"
+          />
+        </v-list>
+
+        <div v-else class="sessions">
           <v-btn
             v-for="agent in members"
             :key="agentKey(agent)"
@@ -43,6 +55,16 @@
         </div>
       </section>
     </v-slide-group>
+
+    <v-btn
+      :aria-expanded="expanded"
+      :aria-label="t('details')"
+      :icon="expanded ? 'mdi-chevron-down' : 'mdi-chevron-up'"
+      size="small"
+      :title="t('details')"
+      variant="text"
+      @click="expanded = !expanded"
+    />
   </v-footer>
 </template>
 
@@ -63,6 +85,9 @@
       .map(([repository, agents]) => ({ repository, agents }))
       .toSorted((a, b) => a.repository.localeCompare(b.repository)))
 
+  // A cookie, so that the server already renders the right height.
+  const expanded = useCookie<boolean>('agentBarExpanded', { default: () => false, maxAge: 365 * 24 * 60 * 60, sameSite: 'strict' })
+
   const group = useTemplateRef('group')
 
   function showSelected () {
@@ -70,7 +95,7 @@
   }
 
   onMounted(showSelected)
-  watch(() => props.selectedKey, showSelected, { flush: 'post' })
+  watch([() => props.selectedKey, expanded], showSelected, { flush: 'post' })
 
   const { t } = useI18n({ useScope: 'local' })
 </script>
@@ -84,7 +109,7 @@
 
 .v-slide-group {
   min-width: 0; /* lets the list scroll instead of widening the footer */
-  width: 100%;
+  flex: 1;
 }
 
 .group {
@@ -125,8 +150,18 @@
   display: flex;
 }
 
-.v-btn {
+.sessions .v-btn {
   padding-inline: 8px;
+}
+
+.details {
+  overflow: visible;
+  padding: 0;
+}
+
+.details > * {
+  flex: 0 0 240px;
+  margin: 0;
 }
 
 .open {
@@ -144,9 +179,11 @@
 ja:
   runningAgents: 起動中のエージェント
   noRepository: その他
+  details: 詳しい表示の切り替え
   toggleAll: クリックですべてをペインで開く / 1 つに戻す
 en:
   runningAgents: Running agents
   noRepository: Other
+  details: Toggle details
   toggleAll: Click to open all in panes, or to go back to one
 </i18n>
