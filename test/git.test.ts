@@ -1,12 +1,13 @@
+import type { GitError } from '../server/utils/git.ts'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { stripVTControlCharacters } from 'node:util'
 import { gitScreen, showControls } from '../app/utils/gitScreen.ts'
-import { gitCommit, gitDiff, gitStage, gitStatus } from '../server/utils/git.ts'
+import { gitCommit, gitDiff, gitDiscard, gitPush, gitStage, gitStatus } from '../server/utils/git.ts'
 
 async function withRepository (run: (root: string, git: (...args: string[]) => string) => Promise<void>) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'agents-dashboard-')))
@@ -90,6 +91,75 @@ test('reports conflicts and the output of failing hooks', () => withRepository(a
   await assert.rejects(gitCommit(root, 'merge', ['a']), { failure: { reason: 'git', message: 'lint failed' } })
 }))
 
+test('discards unstaged changes of tracked files only', () => withRepository(async (root, git) => {
+  const read = (name: string) => readFile(join(root, name), 'utf8')
+  const changed = { failure: { reason: 'changed' } }
+  for (const name of ['*', 'other', 'gone']) {await writeFile(join(root, name), 'one')}
+  git('add', '.')
+  git('commit', '--quiet', '-m', 'first')
+  await writeFile(join(root, '*'), 'staged')
+  git('add', '.')
+  for (const name of ['*', 'other', 'new', 'intended']) {await writeFile(join(root, name), 'changed')}
+  git('add', '--intent-to-add', 'intended')
+  await rm(join(root, 'gone'))
+
+  // Names are not patterns, and staged changes stay.
+  await gitDiscard(root, '*')
+  assert.equal(await read('*'), 'staged')
+  assert.equal(await read('other'), 'changed')
+  await gitDiscard(root, 'gone')
+  assert.equal(await read('gone'), 'one')
+
+  for (const path of ['*', 'new', 'intended', 'none', '.', ['other'], undefined]) {
+    await assert.rejects(gitDiscard(root, path), changed)
+  }
+  for (const name of ['other', 'new', 'intended']) {assert.equal(await read(name), 'changed')}
+}))
+
+test('pushes to the shown target only, and never forces', () => withRepository(async (root, git) => {
+  const remote = join(root, '.git/remote.git')
+  const commit = async (name: string) => {
+    await writeFile(join(root, name), name)
+    git('add', name)
+    git('commit', '--quiet', '-m', name)
+  }
+  const pushOf = async () => (await gitStatus(root))?.push
+  const head = () => git('rev-parse', 'HEAD').trim()
+  assert.equal(await pushOf(), null)
+  await commit('a')
+  assert.equal(await pushOf(), null)
+
+  execFileSync('git', ['init', '--quiet', '--bare', remote])
+  git('remote', 'add', 'origin', remote)
+  for (const [branch, setting] of [['main', 'simple'], ['other', 'current']] as const) {
+    git('switch', '--quiet', '-C', branch)
+    git('config', 'push.default', setting)
+    assert.deepEqual(await pushOf(), { target: `origin/${branch}`, head: head(), ahead: null, behind: 0 })
+    await gitPush(root, `origin/${branch}`, head())
+    assert.deepEqual(await pushOf(), { target: `origin/${branch}`, head: head(), ahead: 0, behind: 0 })
+
+    await commit(`${branch} 1`)
+    const seen = head()
+    await commit(`${branch} 2`)
+    assert.equal((await pushOf())?.ahead, 2)
+    await assert.rejects(gitPush(root, `origin/${branch}`, seen), { failure: { reason: 'changed' } })
+    await assert.rejects(gitPush(root, 'origin/elsewhere', head()), { failure: { reason: 'changed' } })
+    await gitPush(root, `origin/${branch}`, head())
+    assert.equal(git('--git-dir', remote, 'rev-parse', branch).trim(), head())
+  }
+
+  const pushed = head()
+  git('reset', '--quiet', '--hard', 'HEAD~1')
+  await commit('diverged')
+  assert.deepEqual(await pushOf(), { target: 'origin/other', head: head(), ahead: 1, behind: 1 })
+  await assert.rejects(gitPush(root, 'origin/other', head()), (error: GitError) =>
+    error.failure.reason === 'git' && error.failure.message.includes('rejected'))
+  assert.equal(git('--git-dir', remote, 'rev-parse', 'other').trim(), pushed)
+
+  git('switch', '--quiet', '--detach')
+  assert.equal(await pushOf(), null)
+}))
+
 test('gitStatus returns null outside of repositories', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'agents-dashboard-'))
   try {
@@ -101,26 +171,28 @@ test('gitStatus returns null outside of repositories', async () => {
 
 const labels = {
   detached: 'none', count: 'count', selectAll: '全選択', clear: 'Clear', clean: 'clean',
-  conflict: 'conflict', truncated: 'truncated', noDiff: 'no diff',
+  push: 'Push +2', discard: 'Drop', conflict: 'conflict', truncated: 'truncated', noDiff: 'no diff',
 }
 
 test('gitScreen draws files with clickable parts', () => {
   const file = (path: string, staged: string | null, unstaged: string | null) => ({ path, staged, unstaged, conflict: unstaged === 'U' })
   const files = [file('a', 'M', 'M'), file('b', 'A', null), file('long/directory/日本語.txt', null, '?'), file('c', null, 'U')]
   const diffs = new Map([['a', { staged: 'one\ntwo\n', unstaged: '', truncated: false }]])
-  const lines = gitScreen({ root: '/', branch: 'main', files }, diffs, 24, labels)
+  const lines = gitScreen({ root: '/', branch: 'main', files, push: { target: 'o/main', head: '1', ahead: 2, behind: 0 } }, diffs, 24, labels)
   const text = lines.map(line => stripVTControlCharacters(line.text).trimEnd())
   assert.deepEqual(text, [
-    'main  count', '[ 全選択 ] [ Clear ]', '',
-    '▾ [-] MM a', '$ git diff --cached', 'one', 'two', '',
+    'main  count', '[ 全選択 ] [ Clear ] [ Push +2 ]', '',
+    '▾ [-] MM a [ Drop ]', '$ git diff --cached', 'one', 'two', '',
     '▸ [x] A  b', '▸ [ ] ?? …ry/日本語.txt', '▸ [ ]  U c conflict',
   ])
   // Conflicts have to be staged one by one.
   assert.deepEqual(lines[1]?.targets, [
     { start: 1, end: 10, action: { type: 'stage', files: [files[0], files[2]], stage: true } },
     { start: 12, end: 20, action: { type: 'stage', files: [files[0], files[1]], stage: false } },
+    { start: 22, end: 32, action: { type: 'push' } },
   ])
   assert.deepEqual(lines[3]?.targets?.[1], { start: 3, end: 5, action: { type: 'stage', files: [files[0]], stage: true } })
+  assert.deepEqual(lines[3]?.targets?.[2], { start: 12, end: 19, action: { type: 'discard', file: files[0] } })
   assert.deepEqual(lines[8]?.targets?.[1]?.action, { type: 'stage', files: [files[1]], stage: false })
   assert.deepEqual(lines[8]?.targets?.[2]?.action, { type: 'toggle', path: 'b' })
 })

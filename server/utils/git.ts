@@ -1,10 +1,11 @@
-import type { GitDiff, GitFailure, GitFile, GitStatus } from '../../shared/types/git.ts'
+import type { GitDiff, GitFailure, GitFile, GitPush, GitStatus } from '../../shared/types/git.ts'
 import { spawn } from 'node:child_process'
+import { isDiscardable } from '../../shared/utils/git.ts'
 import { shellEnvironment } from './shell.ts'
 
 const TIMEOUT = 15_000
 /** Hooks can run linters and tests. */
-const COMMIT_TIMEOUT = 5 * 60_000
+const HOOKS_TIMEOUT = 5 * 60_000
 const MAX_DIFF_LENGTH = 200_000
 const MAX_ERROR_LENGTH = 4000
 
@@ -72,7 +73,7 @@ function git (cwd: string, args: string[], { input = '', timeout = TIMEOUT, allo
 }
 
 /** Parses `git status --porcelain=v2 --branch --no-renames -z`. */
-export function parseStatus (output: string): Omit<GitStatus, 'root'> {
+export function parseStatus (output: string): Omit<GitStatus, 'root' | 'push'> {
   let branch: string | null = null
   const files: GitFile[] = []
   const letter = (value: string) => value === '.' ? null : value
@@ -104,6 +105,31 @@ async function findRoot (cwd: string): Promise<string | null> {
   }
 }
 
+/** Finds where `git push` sends the branch, and the arguments to push exactly that. */
+async function findPush (root: string, branch: string | null): Promise<{ push: GitPush, args: string[] } | null> {
+  if (!branch) {return null}
+  const fields = ['objectname', 'push:short', 'push:remotename', 'push:remoteref', 'push:track,nobracket']
+  const output = await git(root, ['for-each-ref', `--format=${fields.map(field => `%(${field})`).join('%00')}`, `refs/heads/${branch}`])
+  const [head, target, remote, remoteRef, track = ''] = output.trim().split('\0')
+  if (!head) {return null}
+
+  // The remote `.` stands for a branch of this repository.
+  if (target && remote && remote !== '.') {
+    const count = (name: string) => Number(track.match(new RegExp(String.raw`${name} (\d+)`))?.[1] ?? 0)
+    return {
+      push: { target, head, ahead: track.includes('gone') ? null : count('ahead'), behind: count('behind') },
+      args: ['--', remote, `${head}:${remoteRef || `refs/heads/${branch}`}`],
+    }
+  }
+  const remotes = (await git(root, ['remote'])).split('\n').filter(Boolean)
+  const fallback = remotes.includes('origin') ? 'origin' : (remotes.length === 1 ? remotes[0] : undefined)
+  if (!fallback) {return null}
+  return {
+    push: { target: `${fallback}/${branch}`, head, ahead: null, behind: 0 },
+    args: ['--set-upstream', '--', fallback, `refs/heads/${branch}:refs/heads/${branch}`],
+  }
+}
+
 /** Returns null outside of repositories. */
 export async function gitStatus (cwd: string): Promise<GitStatus | null> {
   const root = await findRoot(cwd)
@@ -112,7 +138,8 @@ export async function gitStatus (cwd: string): Promise<GitStatus | null> {
   const output = await git(root, [
     '--no-optional-locks', 'status', '--porcelain=v2', '--branch', '--no-renames', '--untracked-files=all', '-z',
   ])
-  return { root, ...parseStatus(output) }
+  const status = parseStatus(output)
+  return { root, ...status, push: (await findPush(root, status.branch))?.push ?? null }
 }
 
 async function requireStatus (cwd: string): Promise<GitStatus> {
@@ -156,6 +183,14 @@ export async function gitStage (cwd: string, paths: unknown, stage: unknown): Pr
   })
 }
 
+/** Runs `git checkout` for a file, which loses its unstaged changes. Staged changes stay. */
+export async function gitDiscard (cwd: string, path: unknown): Promise<void> {
+  const { root, files } = await requireStatus(cwd)
+  const file = files.find(file => file.path === path)
+  if (!file || !isDiscardable(file)) {throw new GitError({ reason: 'changed' })}
+  await git(root, ['checkout', '--quiet', '--', file.path])
+}
+
 /** Commits what is staged, if that is still what the user saw. */
 export async function gitCommit (cwd: string, message: unknown, seen: unknown): Promise<void> {
   if (typeof message !== 'string' || !message.trim() || !isPaths(seen)) {throw new GitError({ reason: 'invalid' })}
@@ -164,5 +199,13 @@ export async function gitCommit (cwd: string, message: unknown, seen: unknown): 
   if (staged.length !== seen.length || !staged.every(path => seen.includes(path))) {
     throw new GitError({ reason: 'changed' })
   }
-  await git(root, ['commit', '--quiet', '--file=-'], { input: message, timeout: COMMIT_TIMEOUT })
+  await git(root, ['commit', '--quiet', '--file=-'], { input: message, timeout: HOOKS_TIMEOUT })
+}
+
+/** Pushes the branch, if the commit and the target are still what the user saw. Never forces. */
+export async function gitPush (cwd: string, target: unknown, head: unknown): Promise<void> {
+  const { root, branch } = await requireStatus(cwd)
+  const found = await findPush(root, branch)
+  if (!found || found.push.target !== target || found.push.head !== head) {throw new GitError({ reason: 'changed' })}
+  await git(root, ['push', ...found.args], { timeout: HOOKS_TIMEOUT })
 }

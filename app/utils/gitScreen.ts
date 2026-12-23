@@ -1,8 +1,11 @@
 import type { GitDiff, GitFile, GitStatus } from '../../shared/types/git.ts'
+import { isDiscardable } from '../../shared/utils/git.ts'
 
 export type GitAction =
   | { type: 'stage', files: GitFile[], stage: boolean }
   | { type: 'toggle', path: string }
+  | { type: 'push' }
+  | { type: 'discard', file: GitFile }
 
 /** Clickable columns of a line, counted from 1 and including the end */
 export interface GitTarget {
@@ -62,6 +65,8 @@ export interface GitScreenLabels {
   count: string
   selectAll: string
   clear: string
+  push: string
+  discard: string
   clean: string
   conflict: string
   truncated: string
@@ -70,7 +75,7 @@ export interface GitScreenLabels {
 
 /** Draws the state of a repository like `git status --short`, with `git diff` below the opened files. */
 export function gitScreen (
-  { branch, files }: GitStatus,
+  { branch, files, push }: GitStatus,
   diffs: Map<string, GitDiff | null>,
   columns: number,
   labels: GitScreenLabels,
@@ -80,15 +85,17 @@ export function gitScreen (
   const selectable = files.filter(file => file.unstaged && !file.conflict)
 
   const toolbar: GitLine = { text: '', targets: [] }
-  for (const [label, action, enabled] of [
-    [labels.selectAll, { type: 'stage', files: selectable, stage: true }, selectable.length > 0],
-    [labels.clear, { type: 'stage', files: staged, stage: false }, staged.length > 0],
-  ] satisfies [string, GitAction, boolean][]) {
-    const start = toolbar.targets!.at(-1)?.end ?? 0
-    const width = textWidth(label) + 4
-    toolbar.text += `${enabled ? cyan(`[ ${label} ]`) : dim(`[ ${label} ]`)} `
-    toolbar.targets!.push({ start: start + (start ? 2 : 1), end: start + (start ? 1 : 0) + width, action })
+  let column = 1
+  function addButton (label: string, enabled: boolean, action: GitAction) {
+    const text = `[ ${label} ]`
+    const end = column + textWidth(text) - 1
+    toolbar.text += `${enabled ? cyan(text) : dim(text)} `
+    if (enabled) {toolbar.targets!.push({ start: column, end, action })}
+    column = end + 2
   }
+  addButton(labels.selectAll, selectable.length > 0, { type: 'stage', files: selectable, stage: true })
+  addButton(labels.clear, staged.length > 0, { type: 'stage', files: staged, stage: false })
+  if (push) {addButton(labels.push, push.ahead !== 0, { type: 'push' })}
 
   const lines: GitLine[] = [
     { text: `${bold(showControls(branch ?? labels.detached))}  ${dim(labels.count)}` },
@@ -102,12 +109,15 @@ export function gitScreen (
     const box = file.staged ? green(file.unstaged ? '[-]' : '[x]') : '[ ]'
     const letters = file.unstaged === '?' ? red('??') : `${green(file.staged ?? ' ')}${red(file.unstaged ?? ' ')}`
     const note = file.conflict ? ` ${labels.conflict}` : ''
-    const path = cutStart(showControls(file.path.replaceAll('\n', '\u0000')), columns - 10 - textWidth(note))
+    const button = isDiscardable(file) ? ` [ ${labels.discard} ]` : ''
+    const path = cutStart(showControls(file.path.replaceAll('\n', '\u0000')), columns - 10 - textWidth(note) - textWidth(button))
+    const buttonStart = 10 + textWidth(path) + textWidth(note) + 1
     lines.push({
-      text: `${opened ? '▾' : '▸'} ${box} ${letters} ${opened ? bold(path) : path}${yellow(note)}`,
+      text: `${opened ? '▾' : '▸'} ${box} ${letters} ${opened ? bold(path) : path}${yellow(note)}${red(button)}`,
       targets: [
         { start: 1, end: 2, action: { type: 'toggle', path: file.path } },
         { start: 3, end: 5, action: { type: 'stage', files: [file], stage: !!file.unstaged } },
+        ...button ? [{ start: buttonStart, end: buttonStart + textWidth(button) - 2, action: { type: 'discard' as const, file } }] : [],
         { start: 6, end: columns, action: { type: 'toggle', path: file.path } },
       ],
     })

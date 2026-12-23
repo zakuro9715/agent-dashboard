@@ -8,11 +8,24 @@ export interface GitFile {
   conflict: boolean
 }
 
+export interface GitPush {
+  /** Such as `origin/main` */
+  target: string
+  /** Commit that would be pushed */
+  head: string
+  /** Number of commits to push, or null when the target does not exist yet */
+  ahead: number | null
+  /** Number of commits that only the target has, as of the last fetch */
+  behind: number
+}
+
 export interface GitStatus {
   root: string
   /** Null when no branch is checked out */
   branch: string | null
   files: GitFile[]
+  /** Null without a branch, a commit, or a remote to push to */
+  push: GitPush | null
 }
 
 /** Output of `git diff`, with colors */
@@ -25,6 +38,6 @@ export interface GitDiff {
 
 export type GitFailure =
   | { reason: 'invalid' }
-  /** The staged files are not the ones that the user saw */
+  /** What would be committed or pushed is not what the user saw */
   | { reason: 'changed' }
   | { reason: 'git', message: string }

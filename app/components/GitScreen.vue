@@ -1,6 +1,6 @@
 <template>
   <v-sheet class="overflow-hidden pa-2" color="surface">
-    <div ref="container" class="fill-height" />
+    <div ref="container" class="fill-height" @click="click" />
   </v-sheet>
 </template>
 
@@ -19,6 +19,8 @@
     count: t('count', { staged: props.status.files.filter(file => file.staged).length, total: props.status.files.length }),
     selectAll: t('selectAll'),
     clear: t('clear'),
+    push: [t('push'), props.status.push?.ahead && `+${props.status.push.ahead}`, props.status.push?.behind && `-${props.status.push.behind}`].filter(Boolean).join(' '),
+    discard: t('discard'),
     clean: t('clean'),
     conflict: t('conflict'),
     truncated: t('truncated'),
@@ -53,23 +55,35 @@
   watch([content, columns], draw, { flush: 'post' })
 
   /** Clickable parts of a row, counted from 1. Long lines of diffs take several rows. */
-  function linksAt (row: number) {
+  function targetsAt (row: number): GitTarget[] {
     const buffer = terminal()!.buffer.active
-    if (buffer.getLine(row - 1)?.isWrapped) return
+    if (buffer.getLine(row - 1)?.isWrapped) return []
     let index = -1
     for (let y = 0; y < row; y++) {
       if (!buffer.getLine(y)?.isWrapped) index++
     }
-    return lines.value[index]?.targets?.map(({ start, end }, target) => ({
+    return lines.value[index]?.targets ?? []
+  }
+
+  /** Links only change the pointer. They miss clicks when it comes back to the cell that it left. */
+  function linksAt (row: number) {
+    return targetsAt(row).map(({ start, end }) => ({
       range: { start: { x: start, y: row }, end: { x: end, y: row } },
       text: '',
       decorations: { underline: false, pointerCursor: true },
-      activate: () => {
-        // The files may have changed since the pointer moved here, but not their place in the shown lines.
-        const action = lines.value[index]?.targets?.[target]?.action
-        if (action && !terminal()?.hasSelection()) emit('action', action)
-      },
+      activate: () => {},
     }))
+  }
+
+  function click (event: MouseEvent) {
+    const screen = terminal()
+    const area = container.value?.querySelector('.xterm-screen')?.getBoundingClientRect()
+    if (!screen || !area || screen.hasSelection()) return
+    const column = Math.floor((event.clientX - area.left) / area.width * screen.cols) + 1
+    const row = Math.floor((event.clientY - area.top) / area.height * screen.rows) + 1
+    if (row < 1 || row > screen.rows) return
+    const target = targetsAt(screen.buffer.active.viewportY + row).find(({ start, end }) => start <= column && column <= end)
+    if (target) emit('action', target.action)
   }
 </script>
 
@@ -79,6 +93,8 @@ ja:
   count: ステージ済み {staged} / {total}
   selectAll: 全選択
   clear: クリア
+  push: プッシュ
+  discard: 破棄
   clean: 変更はありません
   conflict: 競合
   truncated: 長いため以降を省略しています
@@ -88,6 +104,8 @@ en:
   count: '{staged} / {total} staged'
   selectAll: Select all
   clear: Clear
+  push: Push
+  discard: Discard
   clean: No changes
   conflict: conflict
   truncated: The rest is not shown because it is too long
