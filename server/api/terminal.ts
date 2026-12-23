@@ -1,14 +1,15 @@
 import type { TerminalServerMessage } from '../../shared/types/terminal.ts'
 import type { TerminalView } from '../utils/terminal.ts'
-import { findAgent } from '../utils/agents/index.ts'
+import { findAgent, findAgentScreen } from '../utils/agents/index.ts'
+import { viewAgentScreen } from '../utils/agentScreen.ts'
 import { isLocalRequest } from '../utils/localRequest.ts'
 import { closeTerminal, viewTerminal } from '../utils/terminal.ts'
 
 const views = new Map<string, { agent: string, view: TerminalView }>()
 
-async function isRunning (key: string) {
+function parseKey (key: string): [kind: string, id: string] {
   const separator = key.indexOf(':')
-  return findAgent(key.slice(0, separator), key.slice(separator + 1))
+  return [key.slice(0, separator), key.slice(separator + 1)]
 }
 
 export default defineWebSocketHandler({
@@ -24,15 +25,22 @@ export default defineWebSocketHandler({
       peer.send(JSON.stringify(message))
     }
     try {
-      const agent = new URL(peer.request.url, 'http://localhost').searchParams.get('agent') ?? ''
-      const running = await isRunning(agent)
+      const query = new URL(peer.request.url, 'http://localhost').searchParams
+      const agent = query.get('agent') ?? ''
+      const running = await findAgent(...parseKey(agent))
       if (!running) {
         send({ type: 'not-running' })
         return
       }
+      const ofAgent = query.get('view') === 'agent'
+      const screen = ofAgent ? await findAgentScreen(...parseKey(agent)) : null
+      if (ofAgent && !screen) {
+        send({ type: 'no-terminal' })
+        return
+      }
       // The page may have been left in the meantime.
       if (peer.websocket.readyState !== 1) {return}
-      views.set(peer.id, { agent, view: viewTerminal(agent, running.cwd, send) })
+      views.set(peer.id, { agent, view: screen ? viewAgentScreen(screen.pid, screen.pane, send) : viewTerminal(agent, running.cwd, send) })
     } catch (error) {
       console.error('Failed to open a terminal', error)
       send({ type: 'failed' })
@@ -45,6 +53,6 @@ export default defineWebSocketHandler({
     const closed = views.get(peer.id)
     views.delete(peer.id)
     // Without the agent, there is no way back to its terminal.
-    if (closed?.view.detach() && !await isRunning(closed.agent)) {closeTerminal(closed.agent)}
+    if (closed?.view.detach() && !await findAgent(...parseKey(closed.agent))) {closeTerminal(closed.agent)}
   },
 })

@@ -10,7 +10,7 @@
       variant="tonal"
     >
       <template v-if="state !== 'not-running'" #append>
-        <v-btn size="small" :text="t('reopen')" variant="text" @click="connect" />
+        <v-btn size="small" :text="t('reopen')" variant="text" @click="open" />
       </template>
     </v-alert>
 
@@ -23,16 +23,25 @@
 <script setup lang="ts">
   const props = defineProps<{ sessionKey: string, visible: boolean }>()
 
-  const state = ref<'open' | 'exited' | 'not-running' | 'failed' | 'disconnected'>('open')
   const container = useTemplateRef('container')
-  let socket: WebSocket | undefined
   let resizeObserver: ResizeObserver | undefined
   /** The terminal answers queries in old output again, which would show up as typed text. */
   let replaying = false
 
-  function send (message: TerminalClientMessage) {
-    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
-  }
+  const { state, connect, send } = useTerminalSocket(
+    () => `/api/terminal?agent=${encodeURIComponent(props.sessionKey)}`,
+    ({ type, data }) => {
+      if (type === 'replay') {
+        replaying = true
+        terminal()?.write(data, () => {
+          replaying = false
+        })
+        sendSize()
+      } else {
+        terminal()?.write(data, () => send({ type: 'ack', length: data.length }))
+      }
+    },
+  )
 
   function sendSize () {
     const screen = terminal()
@@ -44,40 +53,9 @@
     if (size) terminal()?.resize(size.cols, size.rows)
   }
 
-  function receive (message: TerminalServerMessage) {
-    switch (message.type) {
-      case 'replay': {
-        replaying = true
-        terminal()?.write(message.data, () => {
-          replaying = false
-        })
-        sendSize()
-        break
-      }
-      case 'output': {
-        terminal()?.write(message.data, () => send({ type: 'ack', length: message.data.length }))
-        break
-      }
-      case 'exit': {
-        state.value = 'exited'
-        break
-      }
-      default: {
-        state.value = message.type
-      }
-    }
-  }
-
-  function connect () {
-    state.value = 'open'
+  function open () {
     terminal()?.reset()
-    const current = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/api/terminal?agent=${encodeURIComponent(props.sessionKey)}`)
-    socket?.close()
-    socket = current
-    current.addEventListener('message', event => receive(JSON.parse(event.data)))
-    current.addEventListener('close', () => {
-      if (socket === current && state.value === 'open') state.value = 'disconnected'
-    })
+    connect()
     terminal()?.focus()
   }
 
@@ -89,15 +67,10 @@
     fit()
     resizeObserver = new ResizeObserver(fit)
     resizeObserver.observe(container.value!)
-    connect()
+    open()
   })
 
-  onBeforeUnmount(() => {
-    resizeObserver?.disconnect()
-    const current = socket
-    socket = undefined
-    current?.close()
-  })
+  onBeforeUnmount(() => resizeObserver?.disconnect())
 
   watch(() => props.visible, async visible => {
     if (!visible) return
@@ -113,12 +86,14 @@
 ja:
   exited: シェルが終了しました
   not-running: このエージェントは終了しているため、ターミナルを開けません
+  no-terminal: ターミナルを開けませんでした
   failed: ターミナルを開けませんでした
   disconnected: サーバーとの接続が切れました
   reopen: 開き直す
 en:
   exited: The shell has exited
   not-running: Cannot open a terminal, because this agent has ended
+  no-terminal: Could not open a terminal
   failed: Could not open a terminal
   disconnected: The connection to the server was lost
   reopen: Reopen

@@ -167,4 +167,5 @@ export const claudeProvider: AgentProvider = {
   async send (id, text) {
     await sendToTerminal(await processOf(id), text)
   },
+  screenProcess: processOf,
 }

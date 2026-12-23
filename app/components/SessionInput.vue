@@ -124,7 +124,7 @@ ja:
   failure:
     invalid-text: 送信できない文字が含まれているか、長すぎます
     not-running: このエージェントは終了しています
-    waiting: 確認待ちです。ターミナルで回答してください
+    waiting: 確認待ちです。「エージェント」タブかターミナルで回答してください
     no-terminal: tmux の中で動いていないため送信できません
     terminal-busy: ターミナルが別の操作中です。コピーモードなどを終了してください
     not-accepted: 入力欄に反映されなかったため送信していません。ターミナルを確認してください
@@ -140,7 +140,7 @@ en:
   failure:
     invalid-text: The text is too long or has characters that cannot be sent
     not-running: This agent has ended
-    waiting: The agent needs an answer. Reply in its terminal
+    waiting: The agent needs an answer. Reply in the Agent tab or in its terminal
     no-terminal: Cannot send because the agent is not running in tmux
     terminal-busy: The terminal is in use. Leave copy mode or other programs first
     not-accepted: Not sent, because the text did not appear in the input. Check the terminal

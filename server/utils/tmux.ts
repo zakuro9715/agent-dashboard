@@ -9,9 +9,12 @@ const ECHO_TIMEOUT = 3000
 const ECHO_INTERVAL = 100
 const MARKER_LENGTH = 20
 
-interface Pane {
+export interface Pane {
   socket: string
   id: string
+  session: string
+  title: string
+  inMode: boolean
 }
 
 function tmux (socket: string, args: string[], input?: string): Promise<string> {
@@ -30,24 +33,39 @@ function tmux (socket: string, args: string[], input?: string): Promise<string> 
 }
 
 /** Finds the pane whose terminal the process reads from. */
-async function findPane (pid: number): Promise<Pane> {
+export async function paneOf (pid: number): Promise<Pane | null> {
   try {
     const environ = await readFile(`/proc/${pid}/environ`, 'utf8')
     const socket = environ.split('\0').find(entry => entry.startsWith('TMUX='))?.slice('TMUX='.length).split(',', 1)[0]
     const tty = await readlink(`/proc/${pid}/fd/0`)
-    if (socket) {
-      const panes = await tmux(socket, ['list-panes', '-a', '-F', '#{pane_tty} #{pane_id} #{pane_in_mode}'])
-      const pane = panes.split('\n').map(line => line.split(' ')).find(([paneTty]) => paneTty === tty)
-      if (pane?.[1]) {
-        // In copy mode, keys would go to tmux instead of the agent.
-        if (pane[2] !== '0' || !await isForeground(pid)) {throw new SendError('terminal-busy')}
-        return { socket, id: pane[1] }
-      }
+    if (!socket) {return null}
+    const panes = await tmux(socket, ['list-panes', '-a', '-F', '#{pane_tty} #{pane_id} #{session_id} #{pane_in_mode} #{pane_title}'])
+    for (const line of panes.split('\n')) {
+      const [paneTty, id, session, mode, ...title] = line.split(' ')
+      if (paneTty === tty && id && session) {return { socket, id, session, title: title.join(' '), inMode: mode !== '0' }}
     }
-  } catch (error) {
-    if (error instanceof SendError) {throw error}
+  } catch {
+    // The process or tmux has ended.
   }
-  throw new SendError('no-terminal')
+  return null
+}
+
+async function findPane (pid: number): Promise<Pane> {
+  const pane = await paneOf(pid)
+  if (!pane) {throw new SendError('no-terminal')}
+  // In copy mode, keys would go to tmux instead of the agent.
+  if (pane.inMode || !await isForeground(pid)) {throw new SendError('terminal-busy')}
+  return pane
+}
+
+/** Pastes like a terminal does, so it is up to the program what to do with the text. */
+export async function pasteIntoPane ({ socket, id }: Pick<Pane, 'socket' | 'id'>, text: string): Promise<void> {
+  // Escape sequences could end the paste early and act as keys.
+  // eslint-disable-next-line no-control-regex
+  const safe = text.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/g, '')
+  const buffer = `agents-dashboard-${randomUUID()}`
+  await tmux(socket, ['load-buffer', '-b', buffer, '-'], safe)
+  await tmux(socket, ['paste-buffer', '-p', '-r', '-d', '-b', buffer, '-t', id])
 }
 
 const compact = (text: string) => text.replace(/[\s│┃|]/g, '')
@@ -69,13 +87,12 @@ export async function sendToTerminal (pid: number, text: string): Promise<void> 
   if (sending.has(pid)) {throw new SendError('terminal-busy')}
   sending.add(pid)
   try {
-    const { socket, id } = await findPane(pid)
+    const pane = await findPane(pid)
+    const { socket, id } = pane
     const capture = () => tmux(socket, ['capture-pane', '-p', '-t', id])
     const before = countEcho(await capture(), text)
 
-    const buffer = `agents-dashboard-${randomUUID()}`
-    await tmux(socket, ['load-buffer', '-b', buffer, '-'], text)
-    await tmux(socket, ['paste-buffer', '-p', '-r', '-d', '-b', buffer, '-t', id])
+    await pasteIntoPane(pane, text)
 
     const deadline = Date.now() + ECHO_TIMEOUT
     do {

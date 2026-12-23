@@ -25,17 +25,21 @@ export function useXterm (container: Readonly<ShallowRef<HTMLElement | null>>, o
   }
 
   onMounted(async () => {
-    const [{ Terminal }, { FitAddon }] = await Promise.all([
+    const [{ Terminal }, { FitAddon }, { Unicode11Addon }] = await Promise.all([
       import('@xterm/xterm'),
       import('@xterm/addon-fit'),
+      import('@xterm/addon-unicode11'),
       // The size of the characters is measured once.
       document.fonts.load('14px "Roboto Mono"').catch(() => {}),
     ])
     if (unmounted || !container.value) {return}
 
-    terminal = new Terminal({ fontFamily: '"Roboto Mono", monospace', fontSize: 14, ...options })
+    terminal = new Terminal({ fontFamily: '"Roboto Mono", monospace', fontSize: 14, allowProposedApi: true, ...options })
     fitAddon = new FitAddon()
     terminal.loadAddon(fitAddon)
+    // Programs expect emojis to take two columns.
+    terminal.loadAddon(new Unicode11Addon())
+    terminal.unicode.activeVersion = '11'
     updateTheme()
     terminal.open(container.value)
     // Copies the selection if there is one. Otherwise the shell gets Ctrl+C.

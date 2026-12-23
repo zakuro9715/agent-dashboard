@@ -27,6 +27,21 @@ export interface OpenFile {
   path: string
 }
 
+/** Processes with the given command name that read from a terminal, and their directories. */
+export async function terminalProcessesOf (command: string): Promise<{ pid: number, cwd: string }[]> {
+  const pids = (await readdir('/proc')).filter(name => /^\d+$/.test(name)).map(Number)
+  const processes = await Promise.all(pids.map(async pid => {
+    try {
+      if ((await readFile(`/proc/${pid}/comm`, 'utf8')).trim() !== command) {return []}
+      const [input, cwd] = await Promise.all([readlink(`/proc/${pid}/fd/0`), readlink(`/proc/${pid}/cwd`)])
+      return input.startsWith('/dev/pts/') ? [{ pid, cwd }] : []
+    } catch {
+      return []
+    }
+  }))
+  return processes.flat()
+}
+
 /** Files held open by processes with the given command name. */
 export async function openFilesOf (command: string): Promise<OpenFile[]> {
   const pids = (await readdir('/proc')).filter(name => /^\d+$/.test(name)).map(Number)

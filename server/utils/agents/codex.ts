@@ -7,8 +7,9 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import {  readJsonl } from '../jsonl.ts'
-import { openFilesOf } from '../proc.ts'
+import { openFilesOf, terminalProcessesOf } from '../proc.ts'
 import { queryRow } from '../sqlite.ts'
+import { paneOf } from '../tmux.ts'
 import { contentText, formatInput, SendError, shellEntry, summarizeInput } from './common.ts'
 
 const execFileAsync = promisify(execFile)
@@ -97,6 +98,38 @@ async function openRollouts (): Promise<Map<string, Rollout>> {
   return rollouts
 }
 
+interface CodexScreen {
+  pid: number
+  cwd: string
+  title: string
+}
+
+/**
+ * Finds the terminal that shows a thread. The threads run in a shared process, and the terminals only name theirs in
+ * the title. Returns null rather than guessing between several.
+ */
+export function matchCodexScreen (
+  thread: Pick<AgentSummary, 'id' | 'cwd' | 'title'>,
+  threads: Pick<AgentSummary, 'id' | 'cwd' | 'title'>[],
+  screens: CodexScreen[],
+): number | null {
+  const names = (screen: CodexScreen, { title }: { title: string }) => {
+    // Long titles can be cut off.
+    const start = screen.title.split(' | ', 1)[0]!.replace(/(…|\.{3})$/, '').trim()
+    return start !== '' && (screen.title.includes(title) || title.startsWith(start))
+  }
+  const named = screens.filter(screen => names(screen, thread))
+  const candidates = named.length > 1 ? named.filter(({ cwd }) => cwd === thread.cwd) : named
+  if (named.length > 0) {
+    const others = threads.filter(other => other.id !== thread.id && other.cwd === thread.cwd && other.title === thread.title)
+    return candidates.length === 1 && others.length === 0 ? candidates[0]!.pid : null
+  }
+  // A new thread has no title yet.
+  const here = screens.filter(screen => screen.cwd === thread.cwd && !threads.some(other => names(screen, other)))
+  const alone = threads.filter(other => other.cwd === thread.cwd && !screens.some(screen => names(screen, other))).length === 1
+  return here.length === 1 && alone ? here[0]!.pid : null
+}
+
 export const codexProvider: AgentProvider = {
   kind: 'codex',
   async list () {
@@ -126,5 +159,12 @@ export const codexProvider: AgentProvider = {
     // The executable of that process is used to match its version.
     const codex = await readlink(`/proc/${rollout.pid}/exe`)
     await execFileAsync(codex, ['queue', `--thread=${id}`, `--message=${text}`], { timeout: 15_000 })
+  },
+  async screenProcess (id) {
+    const [threads, processes] = await Promise.all([codexProvider.list(), terminalProcessesOf('codex')])
+    const thread = threads.find(thread => thread.id === id)
+    const screens = await Promise.all(processes.map(async process =>
+      ({ ...process, title: (await paneOf(process.pid))?.title ?? '' })))
+    return thread ? matchCodexScreen(thread, threads, screens) : null
   },
 }

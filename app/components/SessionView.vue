@@ -72,11 +72,20 @@
       density="compact"
     >
       <v-tab prepend-icon="mdi-message-outline" size="small" :text="t('conversation')" value="conversation" />
+      <v-tab prepend-icon="mdi-monitor" size="small" :text="t('screen')" value="screen" />
       <v-tab prepend-icon="mdi-console" size="small" :text="t('terminal')" value="terminal" />
       <v-tab prepend-icon="mdi-source-branch" size="small" text="Git" value="git" />
     </v-tabs>
 
     <!-- These stay mounted once they were opened, so that switching tabs keeps their content. -->
+    <AgentScreen
+      v-if="screenOpened"
+      v-show="tab === 'screen'"
+      class="flex-1-1-0"
+      :session-key="sessionKey"
+      :visible="tab === 'screen'"
+    />
+
     <TerminalView
       v-if="terminalOpened"
       v-show="tab === 'terminal'"
@@ -167,10 +176,12 @@
   const otherAgents = computed(() =>
     sortByDirectory(agents.value?.agents ?? []).filter(agent => !panes.value.keys.includes(agentKey(agent))))
 
-  const tab = ref<'conversation' | 'terminal' | 'git'>('conversation')
+  const tab = ref<'conversation' | 'screen' | 'terminal' | 'git'>('conversation')
+  const screenOpened = ref(false)
   const terminalOpened = ref(false)
   const gitOpened = ref(false)
   watch(tab, () => {
+    if (tab.value === 'screen') screenOpened.value = true
     if (tab.value === 'terminal') terminalOpened.value = true
     if (tab.value === 'git') gitOpened.value = true
   })
@@ -233,6 +244,7 @@ ja:
   omitted: '以前の {count} 件は省略されています'
   noMessages: まだ会話はありません
   conversation: 会話
+  screen: エージェント
   terminal: ターミナル
   addPane: ペインを追加
   addPaneHint: 新しいペインで開く（一覧を Ctrl+クリックでも可）
@@ -246,6 +258,7 @@ en:
   omitted: '{count} earlier entries are not shown'
   noMessages: No messages yet
   conversation: Conversation
+  screen: Agent
   terminal: Terminal
   addPane: Add pane
   addPaneHint: Open in a new pane (or Ctrl+click in a list)

@@ -1,6 +1,8 @@
 import type { AgentListResponse, AgentStatus, AgentSummary, SessionEntry, SessionResponse } from '../../../shared/types/agent.ts'
+import type { Pane } from '../tmux.ts'
 import { findRepository } from '../repository.ts'
 import { commandEntries, mergeCommands, runCommand } from '../shell.ts'
+import { paneOf } from '../tmux.ts'
 import { agyProvider } from './agy.ts'
 import { claudeProvider } from './claude.ts'
 import { codexProvider } from './codex.ts'
@@ -46,6 +48,13 @@ export function limitEntry (entry: SessionEntry): SessionEntry {
 export async function findAgent (kind: string, id: string): Promise<AgentSummary | undefined> {
   const provider = providers.find(provider => provider.kind === kind)
   return (await provider?.list())?.find(agent => agent.id === id)
+}
+
+/** Finds the pane that shows a running agent. */
+export async function findAgentScreen (kind: string, id: string): Promise<{ pid: number, pane: Pane } | null> {
+  const pid = await providers.find(provider => provider.kind === kind)?.screenProcess(id)
+  const pane = pid ? await paneOf(pid) : null
+  return pid && pane ? { pid, pane } : null
 }
 
 /** Returns null unless the agent is running, so ids from requests never reach the file system. */

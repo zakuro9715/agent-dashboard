@@ -6,6 +6,8 @@ export interface AgentProvider {
   read: (id: string) => Promise<SessionEntry[]>
   /** Submits text as if the user typed it. Throws a SendError when it was not submitted. */
   send: (id: string, text: string) => Promise<void>
+  /** Finds the process that shows the agent in a terminal */
+  screenProcess: (id: string) => Promise<number | null>
 }
 
 export class SendError extends Error {

@@ -112,4 +112,5 @@ export const agyProvider: AgentProvider = {
   async send (id, text) {
     await sendToTerminal(await processOf(id), text)
   },
+  screenProcess: processOf,
 }
