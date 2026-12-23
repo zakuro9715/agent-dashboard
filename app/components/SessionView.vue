@@ -1,5 +1,5 @@
 <template>
-  <section :aria-label="data?.agent.title" class="pane" :class="{ active }">
+  <section ref="pane" :aria-label="data?.agent.title" class="pane" :class="{ active }">
     <header>
       <v-list-item density="compact" :title="data?.agent.title">
         <v-list-item-subtitle class="path" :title="data?.agent.cwd">
@@ -131,12 +131,24 @@
   const otherAgents = computed(() =>
     sortByDirectory(agents.value?.agents ?? []).filter(agent => !panes.value.keys.includes(agentKey(agent))))
 
+  const pane = useTemplateRef('pane')
+
+  // Many panes do not fit at once. A pane under the pointer stays put, as moving it would break the click.
+  function showActive () {
+    if (props.active && !pane.value?.matches(':hover')) pane.value?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+
+  onMounted(showActive)
+  watch(() => props.active, showActive, { flush: 'post' })
+
   const scroller = useTemplateRef('scroller')
   let atBottom = true
   let lastScrollTop = 0
 
   function onScroll () {
-    const { scrollHeight, scrollTop, clientHeight } = scroller.value!
+    // The last scroll event can arrive after the pane was closed.
+    if (!scroller.value) return
+    const { scrollHeight, scrollTop, clientHeight } = scroller.value
     // Content can also grow below the visible part, so only scrolling up stops following.
     if (scrollHeight - scrollTop - clientHeight < 40) atBottom = true
     else if (scrollTop < lastScrollTop) atBottom = false
@@ -192,6 +204,7 @@ header {
 
 .scroller {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
 }
 

@@ -24,6 +24,7 @@
       :open-keys="openKeys"
       :selected-key="selectedKey"
       @select="select"
+      @toggle-all="toggleAll"
     />
 
     <v-main>
@@ -35,7 +36,7 @@
 <script setup lang="ts">
   const listOpen = useAgentListOpen()
   const { data } = provideAgents()
-  const { selectedKey, openKeys, select } = usePanes()
+  const { selectedKey, openKeys, select, toggleAll } = usePanes()
 
   const { t } = useI18n({ useScope: 'local' })
 </script>

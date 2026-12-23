@@ -24,6 +24,7 @@ export function usePanes () {
     selectedKey,
     openKeys,
     select: (key: string, newPane = false) => update(openPane(current(), key, newPane)),
+    toggleAll: (keys: string[]) => update(togglePanes(current(), keys)),
     close: (key: string) => update(closePane(current(), key)),
   }
 }

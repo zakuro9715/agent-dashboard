@@ -9,7 +9,17 @@
         @focusin.stop
         @keydown.stop
       >
-        <div class="repository" :title="repository">{{ repository.split('/').pop() || t('noRepository') }}</div>
+        <button
+          :aria-pressed="isShowing(openKeys, members.map(agentKey))"
+          class="repository"
+          :disabled="mobile"
+          :title="mobile ? repository : `${repository}\n${t('toggleAll')}`"
+          type="button"
+          @click="emit('toggle-all', members.map(agentKey))"
+        >
+          {{ repository.split('/').pop() || t('noRepository') }}
+          <v-icon v-if="!mobile && members.length > 1" icon="mdi-view-split-vertical" size="12" />
+        </button>
 
         <div class="sessions">
           <v-btn
@@ -43,7 +53,10 @@
     openKeys: string[]
     selectedKey: string | null
   }>()
-  const emit = defineEmits<{ select: [key: string, newPane: boolean] }>()
+  const emit = defineEmits<{ select: [key: string, newPane: boolean], 'toggle-all': [keys: string[]] }>()
+
+  // Narrow screens show one session at a time.
+  const { mobile } = useDisplay()
 
   const groups = computed(() =>
     [...Map.groupBy(sortByDirectory(props.agents), agent => agent.repository)]
@@ -86,11 +99,26 @@
 .repository {
   font-size: 0.75rem;
   inset-inline-start: 0;
+  border-radius: 4px;
   opacity: var(--v-medium-emphasis-opacity);
   padding-inline: 8px;
   position: sticky;
   white-space: nowrap;
   width: fit-content;
+}
+
+.repository:not(:disabled) {
+  cursor: pointer;
+}
+
+.repository:not(:disabled):is(:hover, :focus-visible) {
+  background: rgba(var(--v-theme-on-surface), 0.12);
+  opacity: 1;
+}
+
+.repository[aria-pressed='true'] {
+  color: rgb(var(--v-theme-primary));
+  opacity: 1;
 }
 
 .sessions {
@@ -116,7 +144,9 @@
 ja:
   runningAgents: 起動中のエージェント
   noRepository: その他
+  toggleAll: クリックですべてをペインで開く / 1 つに戻す
 en:
   runningAgents: Running agents
   noRepository: Other
+  toggleAll: Click to open all in panes, or to go back to one
 </i18n>

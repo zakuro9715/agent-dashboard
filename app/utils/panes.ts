@@ -1,4 +1,4 @@
-export const MAX_PANES = 4
+export const MAX_PANES = 12
 
 export interface Panes {
   /** Agent keys in the order of the panes, without duplicates */
@@ -31,9 +31,16 @@ export function closePane ({ keys, active }: Panes, key: string): Panes {
   return { keys: rest, active: Math.max(0, Math.min(index < active ? active - 1 : active, rest.length - 1)) }
 }
 
-/** Splits wide windows into more columns, so that each session stays readable. */
-export function paneColumns (count: number, width: number): number {
-  const limit = width >= 2400 ? 4 : (width >= 1600 ? 3 : 2)
-  // Four panes look better as two even rows than as three and one.
-  return count === 4 && limit === 3 ? 2 : Math.max(1, Math.min(count, limit))
+/** Shows exactly these agents. When they are what is open already, goes back to the active one alone. */
+export function togglePanes ({ keys, active }: Panes, group: string[]): Panes {
+  const next = group.slice(0, MAX_PANES)
+  const selected = keys[active]
+  if (selected && next.length > 1 && isShowing(keys, next)) {return { keys: [selected], active: 0 }}
+  return { keys: next, active: Math.max(0, next.indexOf(selected ?? '')) }
+}
+
+/** Whether the panes show the whole group and nothing else. */
+export function isShowing (keys: string[], group: string[]): boolean {
+  const shown = group.slice(0, MAX_PANES)
+  return keys.length === shown.length && shown.every(key => keys.includes(key))
 }

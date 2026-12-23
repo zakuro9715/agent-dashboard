@@ -11,7 +11,7 @@
       />
     </v-navigation-drawer>
 
-    <div v-if="visibleKeys.length > 0" class="panes" :class="{ 'two-columns': columns === 2 }" :style="{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }">
+    <div v-if="visibleKeys.length > 0" class="panes">
       <SessionView
         v-for="key in visibleKeys"
         :key="key"
@@ -19,7 +19,7 @@
         :closable="visibleKeys.length > 1"
         :session-key="key"
         :splittable="!mobile"
-        :wide="columns === 1 && !mobile"
+        :wide="visibleKeys.length === 1 && !mobile"
         @close="close(key)"
         @focusin="select(key)"
         @open="select($event, true)"
@@ -37,7 +37,7 @@
 
 <script setup lang="ts">
   const listOpen = useAgentListOpen()
-  const { mobile, width } = useDisplay()
+  const { mobile } = useDisplay()
 
   onMounted(() => {
     listOpen.value = !mobile.value
@@ -49,7 +49,6 @@
 
   // Narrow screens have room for one session. The other panes come back on a wider one.
   const visibleKeys = computed(() => mobile.value ? panes.value.keys.slice(panes.value.active).slice(0, 1) : panes.value.keys)
-  const columns = computed(() => paneColumns(visibleKeys.value.length, width.value))
 
   // Fix the first agent in the URL so that reordering the list does not change the selection.
   watch(data, value => {
@@ -64,15 +63,15 @@
 /* Fills the space between the bars. The gaps show the background as lines between the panes. */
 .panes {
   background: rgba(var(--v-border-color), var(--v-border-opacity));
-  display: grid;
+  display: flex;
   gap: 1px;
-  grid-auto-rows: minmax(0, 1fr);
   height: calc(100dvh - var(--v-layout-top, 0px) - var(--v-layout-bottom, 0px));
+  overflow-x: auto;
 }
 
-/* The last of three panes takes the whole second row. */
-.two-columns > :nth-child(3):last-child {
-  grid-column: 1 / -1;
+/* Many panes scroll sideways instead of getting too narrow. */
+.panes > * {
+  flex: 1 0 min(400px, 100%);
 }
 </style>
 
